@@ -30,10 +30,10 @@ Assets/
       Core/            InventoryCell, InventoryGrid, InventoryManager, InventoryStorage,
                        ItemPlacementValidator, InitializeGrid
       Items/           ItemState, ItemInstance, ItemView, ItemCategory, ItemGridPlacement,
-                       ConsumableUseService, ConsumableUseController
+                       ConsumableUseService, ConsumableUseController, MagazineService
       Items/ItemData/  ItemData, EquippableData, WeaponData, ArmorData, ClothingData,
                        ContainerData, BackpackData, RigData, ConsumableData, ConsumableTarget,
-                       AmmoData, WeaponModData, ContainerGridData, ContainerGridValidator,
+                       AmmoData, MagazineData, WeaponModData, ContainerGridData, ContainerGridValidator,
                        Item enums
       Equipment/       EquipmentSlot, EquipmentSlotData, EquipmentSlotsManager
       UI/              ContainerSizeHandler, ScrollRectNoDrag, UIDragHandler,
@@ -94,8 +94,8 @@ Assets/
 - `GG/Head/Main Camera` — камера от первого лица
 - `GG/TargetHand`, `GG/TargetBackPack` — точки крепления оружия и рюкзака
 - `MainTerrain`, `NavMesh`, `Directional Light`, `EventSystem`
-- `TEST_Content` — тестовые мировые предметы `KVAZIR_3D`, `AK-47_3D`, `AK-47_3D (1)`:
-  `Rigidbody` + `ItemState`
+- `TEST_Content` — тестовые мировые предметы `KVAZIR_3D`, `AK-47_3D`, `AK-47_3D (1)`,
+  `AK_Mag_3D`, `Ammo_762x39_3D`: `Rigidbody` + `ItemState`
 
 ## Слои (Layer)
 
@@ -189,6 +189,10 @@ Assets/
 - Если свободного слота и контейнера нет, подбор не происходит: предмет остаётся в мире,
   игрок видит сообщение «Нет свободного слота или контейнера».
 - Общего «главного» инвентаря-сетки больше нет: хранение только в слотах и контейнерах.
+- Магазин (`MagazineData`) — предмет с `ammoCapacity` и `caliber`. Патрон перетаскивается
+  на иконку магазина — зарядка с проверкой калибра и ёмкости; счётчик «30/30» на иконке.
+  ПКМ → «Разгрузить» возвращает патроны в инвентарь (если места нет — остаются в магазине).
+  Содержимое хранится в `ItemState.containerItems`; логика — `MagazineService`.
 
 ## Здоровье
 

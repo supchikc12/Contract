@@ -65,6 +65,15 @@ public class ItemView : MonoBehaviour
         }
     }
 
+    // —чЄтчик магазина: всегда виден, формат "патроны/Ємкость"
+    public void UpdateMagazineDisplay(int rounds, int capacity)
+    {
+        if (stackText == null) return;
+
+        stackText.gameObject.SetActive(true);
+        stackText.text = rounds + "/" + capacity;
+    }
+
     // ќчистка иконки
     public void ClearIcon()
     {

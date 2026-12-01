@@ -83,7 +83,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `Inventory/ContextMenu/ContextMenuUI.cs` | `ContextMenuUI` | ПКМ-меню предмета | показ, позиционирование, кнопки действий |
 | `Inventory/ContextMenu/IItemAction.cs` | `IItemAction` | контракт действия меню | `ActionName`, `CanExecute`, `Execute` |
 | `Inventory/ContextMenu/IInventoryClickHandler.cs` | `IInventoryClickHandler` | контракт кликов по предмету | ЛКМ/ПКМ-события для `ItemInstance` |
-| `Inventory/ContextMenu/ItemActions.cs` | `DropAction`, `UseAction`, `EquipeItem`, `ModifyWeaponAction`, `UnequipAction`, `SplitAction` | действия контекстного меню | один класс = одно действие; UI и хранение не трогает |
+| `Inventory/ContextMenu/ItemActions.cs` | `DropAction`, `UseAction`, `EquipeItem`, `ModifyWeaponAction`, `UnequipAction`, `UnloadMagazineAction`, `SplitAction` | действия контекстного меню | один класс = одно действие; UI и хранение не трогает |
 | `Inventory/Core/InventoryCell.cs` | `InventoryCell` | ячейка 1×1 | координаты, `fullness`, `isAvailable`, `pocketId`, `allowedCategories` |
 | `Inventory/Core/InventoryGrid.cs` | `InventoryGrid` | фильтр сетки | `allowedTypes`, `isContainerGrid`, статический `FindInParents` |
 | `Inventory/Core/InventoryManager.cs` | `InventoryManager` | координатор инвентаря | singleton, ссылки, drag-события и публичный API; хранение/UI вынесены |
@@ -108,6 +108,8 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `Inventory/Items/ConsumableUseService.cs` | `ConsumableUseService` | применение расходников | эффекты, cureTags, расход применений и стака, выбор части тела |
 | `Inventory/Items/ConsumableUseController.cs` | `ConsumableUseController` | таймер использования | `useTime`, прогресс, отмена, выбор части тела |
 | `Inventory/Items/ItemData/AmmoData.cs` | `AmmoData` | патроны | калибр, тип пули, пробитие, множитель урона |
+| `Inventory/Items/ItemData/MagazineData.cs` | `MagazineData` | магазин | ёмкость `ammoCapacity` и калибр; патроны лежат в `containerItems` |
+| `Inventory/Items/MagazineService.cs` | `MagazineService` | логика магазина | счётчик патронов, зарядка, выгрузка содержимого |
 | `Inventory/Items/ItemData/ContainerGridData.cs` | `ContainerGridData`, `Pocket` | конфиг сетки | размер, колонки, карманы без фильтров категорий, покамерные позиции в px |
 | `Inventory/Items/ItemData/ContainerGridValidator.cs` | `ContainerGridValidator` | ограничения сетки | минимумы, максимумы, пересечения, проверка пиксельных позиций, раскладка карманов |
 | `Inventory/Items/ItemInstance.cs` | `ItemInstance` | поведение экземпляра | drag, стаки, `TryPlaceOn`, клики; размещение делегирует в `ItemGridPlacement` |
@@ -197,6 +199,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `BackpackData` / `RigData` | наследники `ContainerData` |
 | `ConsumableData` | `consumableType`, `useTime`, `uses`, `effects` |
 | `AmmoData` | `caliber`, `bulletType`, `damageMultiplier`, `penetration` |
+| `MagazineData` | `ammoCapacity` (патронов), `caliber` (принимаемый калибр) |
 | `WeaponModData` | `slotType`, `compatibleWeaponIds`, `statModifiers` |
 
 `ContainerGridData` — отдельный ScriptableObject: `size`, `limitColumns`, `maxColumns`,
@@ -214,7 +217,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 
 `[System.Flags]`, значения: `None=0`, `Weapon=1<<0`, `LightWeapon=1<<1`, `SecondaryWeapons=1<<2`,
 `Helmet=1<<3`, `Armor=1<<4`, `Container=1<<5`, `Food=1<<6`, `Medicine=1<<7`, `Backpack=1<<8`,
-`Rig=1<<9`, `WeaponMod=1<<10`, `Clothing=1<<11`, `Ammo=1<<12`, `All=~0`.
+`Rig=1<<9`, `WeaponMod=1<<10`, `Clothing=1<<11`, `Ammo=1<<12`, `Magazine=1<<13`, `All=~0`.
 
 Проверки везде побитовые: `(mask & value) != 0`.
 
@@ -228,7 +231,7 @@ Runtime-состояние экземпляра.
 | `childrenUI` | GameObject | префаб 2D-версии (для мира) |
 | `currentStack` | int | текущее количество |
 | `currentDurability` | float | текущая прочность |
-| `containerItems` | `List<ItemStateData>` | runtime-содержимое контейнера (не сериализуется) |
+| `containerItems` | `List<ItemStateData>` | runtime-содержимое контейнера; у магазина — патроны (не сериализуется) |
 | `installedMods` | `List<ItemStateData>` | установленные модификации оружия (не сериализуется) |
 | `uniqueId` | string | GUID, генерируется в `Awake`, если пуст |
 
@@ -397,6 +400,7 @@ Runtime-состояние экземпляра.
 | Использовать | `UseAction` | расходник | эффекты/лечение, выбор части тела, расход стака |
 | Экипировать | `EquipeItem` | оружие/броня/шлем/рюкзак, не в слоте | ищет первый подходящий пустой слот |
 | Снять | `UnequipAction` | предмет лежит в слоте | `EquipmentSlot.UnequipItem` |
+| Разгрузить | `UnloadMagazineAction` | магазин с патронами | создаёт патроны из `containerItems` и раскладывает по инвентарю |
 | Разделить | `SplitAction` | стак > 1, не в слоте | делит пополам, клонирует объект |
 
 Меню закрывается по `Escape` и по ПКМ вне предмета/слота/меню (raycast через `EventSystem`).
@@ -458,6 +462,8 @@ Runtime-состояние экземпляра.
 | `Inventory/Core/InventoryStorage.cs` | `InventoryStorage` | 4.2a |
 | `Inventory/UI/InventoryContainerDock.cs` | `InventoryContainerDock` | 4.2b |
 | `Inventory/Items/ConsumableUseService.cs` | `ConsumableUseService` | 4.2c |
+| `Inventory/Items/ConsumableUseController.cs` | `ConsumableUseController` | 4.2d |
+| `Inventory/Items/MagazineService.cs` | `MagazineService` | 4.2e |
 | `Inventory/Core/ItemPlacementValidator.cs` | `ItemPlacementValidator`, `PlacementData` | 4.3 |
 | `Inventory/Core/InitializeGrid.cs` | `InitializeGrid` | 4.4 |
 | `Inventory/UI/ContainerGridVisuals.cs` | `ContainerGridVisuals` | 4.4a |
@@ -664,6 +670,25 @@ MonoBehaviour на `Player`, создаётся автоматически из 
 - `CancelUse()` — отменяет без траты предмета.
 - `IsUsing`, `Progress`, `CurrentItemName` — данные для HUD.
 - При завершении вызывает `ConsumableUseService.TryUse`.
+
+### 4.2e `Inventory/Items/MagazineService.cs` (86 строк)
+
+Статическая логика магазина. Не MonoBehaviour. Содержимое магазина хранится
+в `ItemState.containerItems` как снимки `ItemStateData` — патроны реальные предметы,
+их можно достать обратно.
+
+| Метод | Назначение |
+|---|---|
+| `GetRounds(ItemState)` | сумма стаков содержимого — сколько патронов в магазине |
+| `CanAccept(MagazineData, AmmoData)` | калибр патрона совпадает с калибром магазина |
+| `AddRounds(ItemState, AmmoData, int)` | доливает в существующие стаки, остаток — новыми |
+| `TakeAll(ItemState)` | забирает всё содержимое списком снимков |
+| `PutBack(ItemState, ItemStateData)` | возвращает снимок обратно (если некуда деть) |
+
+Зарядка: перетаскивание патрона на иконку магазина (`ItemInstance.TryLoadMagazine`),
+проверка калибра и свободной ёмкости; счётчик на иконке «30/30» (`ItemView.UpdateMagazineDisplay`).
+Разгрузка: `UnloadMagazineAction` создаёт предметы из `modelPrefab2D` и раскладывает
+через `InventoryManager.TryAddItemToInventory`; если места нет — патроны остаются в магазине.
 
 ### 4.3 `Inventory/Core/ItemPlacementValidator.cs` (283 строки)
 
@@ -1286,7 +1311,7 @@ HUD инвентаря, создаётся из `InventoryManager.Awake` на о
 | `Canvas` | `ContextMenuUI`, слоты экипировки, `Conteyner` |
 | `Canvas/.../Slots` | `EquipmentSlotsManager` (создаёт `EquipmentSlot`, включая слот `Rig`) |
 | мир | префабы `*_3D`: `ItemState` + коллайдер, слой 8 (подбор по `E`) |
-| `TEST_Content` | тестовые мировые объекты: `KVAZIR_3D`, `AK-47_3D`, `WeaponMods_Placeholders` |
+| `TEST_Content` | тестовые мировые объекты: `KVAZIR_3D`, `AK-47_3D`, `WeaponMods_Placeholders`, `AK_Mag_3D` (магазин 30/7.62x39), `Ammo_762x39_3D` (стак 60) |
 
 `PlayerInventoryToggle` сам находит `InventoryManager` в детях и подставляет его GameObject в
 `inventory`, поэтому имя объекта не важно, важен факт наличия компонента.

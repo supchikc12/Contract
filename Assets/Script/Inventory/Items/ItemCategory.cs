@@ -15,5 +15,6 @@ public enum ItemCategory
     WeaponMod = 1 << 10,
     Clothing = 1 << 11,
     Ammo = 1 << 12,
+    Magazine = 1 << 13,
     All = ~0
 }

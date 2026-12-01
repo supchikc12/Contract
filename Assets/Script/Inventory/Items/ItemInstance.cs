@@ -110,10 +110,13 @@ public class ItemInstance : MonoBehaviour, IPointerClickHandler, IBeginDragHandl
 
     public void UpdateStackUI()
     {
-        if (itemView != null && itemState != null)
-        {
+        if (itemView == null || itemState == null) return;
+
+        MagazineData magazine = itemState.data as MagazineData;
+        if (magazine != null)
+            itemView.UpdateMagazineDisplay(MagazineService.GetRounds(itemState), magazine.ammoCapacity);
+        else
             itemView.UpdateStackDisplay(itemState.currentStack);
-        }
     }
 
     public void ReturnToStart()
@@ -231,10 +234,13 @@ public class ItemInstance : MonoBehaviour, IPointerClickHandler, IBeginDragHandl
             return true;
         }
 
-        // 2. Стак
-        ItemInstance targetItem = target.GetComponentInParent<ItemInstance>();
+        // 2. Зарядка магазина или стак
+        // includeInactive: предмет может лежать в свёрнутой панели контейнера
+        ItemInstance targetItem = target.GetComponentInParent<ItemInstance>(true);
         if (targetItem != null && targetItem != this)
         {
+            if (TryLoadMagazine(targetItem)) return true;
+
             ItemState targetState = targetItem.GetItemState();
             ItemState sourceState = itemState;
 
@@ -272,6 +278,48 @@ public class ItemInstance : MonoBehaviour, IPointerClickHandler, IBeginDragHandl
         }
 
         return false;
+    }
+
+    // Зарядка магазина: патрон перетащили на иконку магазина
+    private bool TryLoadMagazine(ItemInstance magazineItem)
+    {
+        ItemState magazineState = magazineItem.GetItemState();
+        ItemState sourceState = itemState;
+        if (magazineState == null || sourceState == null) return false;
+        if (magazineState.data == null || sourceState.data == null) return false;
+
+        MagazineData magazine = magazineState.data as MagazineData;
+        AmmoData ammo = sourceState.data as AmmoData;
+        if (magazine == null || ammo == null) return false;
+
+        if (!MagazineService.CanAccept(magazine, ammo))
+        {
+            Debug.LogWarning("Магазин не принимает этот калибр.");
+            return false;
+        }
+
+        int free = magazine.ammoCapacity - MagazineService.GetRounds(magazineState);
+        if (free <= 0)
+        {
+            Debug.LogWarning("Магазин полон.");
+            return false;
+        }
+
+        int move = Mathf.Min(free, sourceState.currentStack);
+        MagazineService.AddRounds(magazineState, ammo, move);
+        sourceState.currentStack -= move;
+
+        magazineItem.UpdateStackUI();
+
+        if (sourceState.currentStack <= 0)
+        {
+            ReleaseOwnerSlot();
+            Destroy(gameObject);
+            return true;
+        }
+
+        UpdateStackUI();
+        return true;
     }
 
     private void EquipFromDrag(EquipmentSlot slot)

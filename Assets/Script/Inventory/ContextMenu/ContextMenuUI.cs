@@ -22,6 +22,7 @@ public class ContextMenuUI : MonoBehaviour
         allActions.Add(new EquipeItem());   
         allActions.Add(new ModifyWeaponAction());
         allActions.Add(new UnequipAction());
+        allActions.Add(new UnloadMagazineAction());
         allActions.Add(new SplitAction());
 
         menuRect = GetComponent<RectTransform>();

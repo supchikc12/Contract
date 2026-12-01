@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 
@@ -194,5 +195,72 @@ public class SplitAction : IItemAction
                 InventoryManager.Instance.DropItem(cloneItem);
             }
         }
+    }
+}
+
+
+public class UnloadMagazineAction : IItemAction
+{
+    public string ActionName => "Разгрузить";
+
+    public bool CanExecute(ItemInstance item)
+    {
+        if (item == null) return false;
+
+        ItemState state = item.GetItemState();
+        if (state == null || state.data == null) return false;
+
+        MagazineData magazine = state.data as MagazineData;
+        if (magazine == null) return false;
+
+        return state.containerItems != null && state.containerItems.Count > 0;
+    }
+
+    public void Execute(ItemInstance item)
+    {
+        ItemState state = item.GetItemState();
+        if (state == null) return;
+
+        InventoryManager manager = InventoryManager.Instance;
+        if (manager == null) return;
+
+        List<ItemStateData> contents = MagazineService.TakeAll(state);
+
+        for (int i = 0; i < contents.Count; i++)
+        {
+            ItemStateData data = contents[i];
+            if (data.data == null || data.data.modelPrefab2D == null)
+            {
+                MagazineService.PutBack(state, data);
+                continue;
+            }
+
+            GameObject obj = Object.Instantiate(data.data.modelPrefab2D, manager.transform);
+            ItemInstance ammoItem = obj != null ? obj.GetComponent<ItemInstance>() : null;
+            if (ammoItem == null)
+            {
+                if (obj != null) Object.Destroy(obj);
+                MagazineService.PutBack(state, data);
+                continue;
+            }
+
+            ItemState ammoState = ammoItem.GetItemState();
+            if (ammoState != null) ammoState.SetStateData(data);
+            ammoItem.Init();
+
+            if (manager.TryAddItemToInventory(ammoItem))
+                continue;
+
+            // Некуда положить — возвращаем патроны в магазин
+            Object.Destroy(obj);
+            MagazineService.PutBack(state, data);
+        }
+
+        item.UpdateStackUI();
+
+        if (MagazineService.GetRounds(state) > 0)
+            Debug.LogWarning("Некуда положить часть патронов — они остались в магазине.");
+        else
+            Debug.Log("Магазин разгружен.");
     }
 }
