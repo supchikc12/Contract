@@ -108,13 +108,10 @@ public class ItemGridPlacement
         if (isRotated != startRotated) RequestRotate();
     }
 
-    // Компенсирует смещение чётных предметов при возврате на исходную позицию.
+    // Раньше компенсировал смещение чётных предметов; теперь позиция
+    // вычисляется по центру блока ячеек, компенсация не нужна.
     public void ApplyReturnOffset()
     {
-        if (grid == null || grid.listGrid.Count <= 1) return;
-
-        if (isRotated) transform.position += new Vector3(0f, 25f, 0f);
-        else transform.position += new Vector3(-25f, 0f, 0f);
     }
 
     // Возвращает центр блока ячеек, которые занимает предмет.
@@ -178,28 +175,9 @@ public class ItemGridPlacement
         transform.SetParent(targetParent, true);
         if (rect != null) rect.sizeDelta = savedSize;
 
-        Vector3 targetLocalPos = targetParent.InverseTransformPoint(placementData.targetCell.transform.position);
-        if (placementData.inventoryInit != null && placementData.targetCell != null)
-        {
-            InventoryCell targetCellData = placementData.targetCell.GetComponent<InventoryCell>();
-            if (targetCellData != null)
-                targetLocalPos = placementData.inventoryInit.GetCellLocalPosition(targetCellData.gridSize);
-        }
-
-        if (grid != null && grid.listGrid.Count > 1 &&
-            (state.data.size.x % 2 == 0 || state.data.size.y % 2 == 0))
-        {
-            if (state.data.size.x != state.data.size.y)
-            {
-                if (isRotated) targetLocalPos = new Vector3(targetLocalPos.x, targetLocalPos.y + 25f);
-                else targetLocalPos = new Vector3(targetLocalPos.x - 25f, targetLocalPos.y);
-            }
-            else
-            {
-                targetLocalPos = new Vector3(targetLocalPos.x, targetLocalPos.y + 25f);
-                targetLocalPos = new Vector3(targetLocalPos.x - 25f, targetLocalPos.y);
-            }
-        }
+        // Ставим предмет точно в центр занимаемого блока ячеек — работает
+        // для любого размера, ориентации и поворота без эвристик ±25.
+        Vector3 targetLocalPos = ComputeTargetCenter(placementData);
 
         if (rect != null)
         {
@@ -217,6 +195,40 @@ public class ItemGridPlacement
         occupiedCells.AddRange(placementData.targetGrids);
         ItemPlacementValidator.OccupyCells(occupiedCells, owner.gameObject);
         savedOccupiedCells.Clear();
+    }
+
+    // Центр блока ячеек, которые занимает предмет, в локальных координатах сетки.
+    private Vector3 ComputeTargetCenter(PlacementData placementData)
+    {
+        if (placementData == null || placementData.inventoryInit == null
+            || placementData.targetGrids == null || placementData.targetGrids.Count == 0)
+            return transform.localPosition;
+
+        float minX = 0f, maxX = 0f, minY = 0f, maxY = 0f;
+        bool has = false;
+
+        foreach (InventoryCell cell in placementData.targetGrids)
+        {
+            if (cell == null) continue;
+
+            Vector3 p = placementData.inventoryInit.GetCellLocalPosition(cell.gridSize);
+            if (!has)
+            {
+                minX = maxX = p.x;
+                minY = maxY = p.y;
+                has = true;
+            }
+            else
+            {
+                if (p.x < minX) minX = p.x;
+                if (p.x > maxX) maxX = p.x;
+                if (p.y < minY) minY = p.y;
+                if (p.y > maxY) maxY = p.y;
+            }
+        }
+
+        if (!has) return transform.localPosition;
+        return new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, 0f);
     }
 
     private void RotateGridCells()

@@ -342,7 +342,8 @@ Runtime-состояние экземпляра.
 - сохраняет `sizeDelta`, `localScale`, якоря и pivot;
 - добавляет/включает `LayoutElement.ignoreLayout = true` (иначе `GridLayoutGroup` ломает размер);
 - `SetParent` с `worldPositionStays: true`, восстановление размеров;
-- для чётных размеров и многоячеечных предметов сдвиг на пол-ячейки (`±25f`);
+- позиция — точный центр занимаемого блока ячеек (`ComputeTargetCenter`),
+  без эвристик ±25: работает для любого размера, ориентации и поворота;
 - `ItemView.SmoothMoveTo`;
 - `OccupyCells` — `InventoryCell.fullness = item`.
 
@@ -842,7 +843,7 @@ Normal, AO; встроенный материал FBX заремаплен на 
 | `RestoreSavedCells()` | вернуть занятие ячеек после неудачного drag |
 | `CanPlaceInGrid(...)` / `PlaceInGrid(...)` | проверка и размещение |
 | `RequestRotate()` / `RestoreStartRotation()` | поворот и возврат к исходному |
-| `ApplyReturnOffset()` | компенсация ±25 px для чётных предметов |
+| `ComputeTargetCenter(...)` | центр занимаемого блока ячеек в локальных координатах сетки |
 | `TryGetOccupiedCellsCenter(out Vector3)` | центр блока ячеек |
 
 `ExecutePlacement` берёт позицию ячейки через `InitializeGrid.GetCellLocalPosition`,
@@ -1349,7 +1350,7 @@ trigger: для осмотра/урона нужен `QueryTriggerInteraction.Co
 | Константа | Где | Значение |
 |---|---|---|
 | Размер ячейки | `InitializeGrid.ChangeSize`, `GenerateGrid`, `ItemPrefabFactory` | 50×50 px |
-| Сдвиг чётных предметов | `ItemGridPlacement.ExecutePlacement`, `ApplyReturnOffset` | ±25 px |
+| Центрирование в сетке | `ItemGridPlacement.ComputeTargetCenter` | предмет ставится в центр занимаемых ячеек |
 | Ожидание после drag из слота | `EquipmentSlot.CheckSlotAfterDrag` | 0.3 с |
 | Дистанция выброса | `InventoryStorage.DropItem` | 3 м вперёд, +1.5 м |
 | Лимит колонок контейнера | `ContainerGridData.maxColumns` | по умолчанию 20 |
