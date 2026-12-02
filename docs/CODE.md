@@ -1087,7 +1087,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 - добавляет на `Player` компонент `PlayerAnimationDriver` и записывает его `modelRoot`;
 - повторный запуск удаляет старую модель и применяет заново.
 
-### 4.19i `Editor/ItemIconRenderer.cs` (111 строк)
+### 4.19i `Editor/ItemIconRenderer.cs` (233 строки)
 
 Меню `Tools/Contract/Render Item Icon (selected)`: рендерит иконку выделенного
 `ItemData` из его `sourceModel3D`/`modelPrefab3D`.
@@ -1095,6 +1095,9 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 - камера orthographic, вид 3/4, прозрачный фон, 256×256 PNG;
 - путь `Textures/Items/<категория>/<имя>/<имя>_icon.png`, спрайт с `alphaIsTransparency`;
 - результат записывается в `data.icon`; временные объекты убираются.
+- `Tools/Contract/Fit Item Icon To Cells (selected)` — обрезает прозрачные поля
+  иконки и подгоняет холст под пропорцию ячейки (ширина:высота = `size.y:size.x`),
+  чтобы ручная иконка не искажалась в сетке.
 
 ### 4.20 `Player/PlayerStamina.cs` (102 строки)
 
