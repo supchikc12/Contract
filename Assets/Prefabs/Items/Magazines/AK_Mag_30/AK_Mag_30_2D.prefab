@@ -14,11 +14,11 @@ PrefabInstance:
       objectReference: {fileID: 11400000, guid: 4467bf4e746ba064a8697fea63f6ca97, type: 2}
     - target: {fileID: 727950245459616515, guid: 1b6a67ed68e99144e911efe391a924a4, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 100
+      value: 50
       objectReference: {fileID: 0}
     - target: {fileID: 727950245459616515, guid: 1b6a67ed68e99144e911efe391a924a4, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 50
+      value: 100
       objectReference: {fileID: 0}
     - target: {fileID: 2351626566813495250, guid: 1b6a67ed68e99144e911efe391a924a4, type: 3}
       propertyPath: m_Name
@@ -50,11 +50,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4146066110442212736, guid: 1b6a67ed68e99144e911efe391a924a4, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 100
+      value: 50
       objectReference: {fileID: 0}
     - target: {fileID: 4146066110442212736, guid: 1b6a67ed68e99144e911efe391a924a4, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 50
+      value: 100
       objectReference: {fileID: 0}
     - target: {fileID: 4146066110442212736, guid: 1b6a67ed68e99144e911efe391a924a4, type: 3}
       propertyPath: m_LocalPosition.x
@@ -106,16 +106,16 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7085404235394286775, guid: 1b6a67ed68e99144e911efe391a924a4, type: 3}
       propertyPath: m_ConstraintCount
-      value: 2
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8198986803457405425, guid: 1b6a67ed68e99144e911efe391a924a4, type: 3}
       propertyPath: maxColumns
-      value: 2
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8291528633020955724, guid: 1b6a67ed68e99144e911efe391a924a4, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 1972784056632198208, guid: 9f64daea89e38ba4f9c2cb70b7e83f79, type: 3}
+      objectReference: {fileID: 21300000, guid: 9f64daea89e38ba4f9c2cb70b7e83f79, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
