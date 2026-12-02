@@ -20,6 +20,14 @@ PrefabInstance:
       propertyPath: childrenUI
       value: 
       objectReference: {fileID: 3849650919123064048, guid: 2f1c69f3f96e89f40bea64905dbcb8c3, type: 3}
+    - target: {fileID: 1344050877983470616, guid: 834fd38242323a44a9cac7449aac6a6d, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: cdba5274b9ec84f4f92473acba41a53f, type: 2}
+    - target: {fileID: 2736583335145845560, guid: 834fd38242323a44a9cac7449aac6a6d, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: -3774271615330232238, guid: 9f74e992eab42334a9bbb89637c02ff3, type: 3}
     - target: {fileID: 2788962207272147579, guid: 834fd38242323a44a9cac7449aac6a6d, type: 3}
       propertyPath: m_Mass
       value: 0.3
@@ -67,6 +75,26 @@ PrefabInstance:
     - target: {fileID: 7112496001116476344, guid: 834fd38242323a44a9cac7449aac6a6d, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8154957687562883361, guid: 834fd38242323a44a9cac7449aac6a6d, type: 3}
+      propertyPath: m_Size.x
+      value: 0.035223916
+      objectReference: {fileID: 0}
+    - target: {fileID: 8154957687562883361, guid: 834fd38242323a44a9cac7449aac6a6d, type: 3}
+      propertyPath: m_Size.y
+      value: 0.25093675
+      objectReference: {fileID: 0}
+    - target: {fileID: 8154957687562883361, guid: 834fd38242323a44a9cac7449aac6a6d, type: 3}
+      propertyPath: m_Size.z
+      value: 0.1411056
+      objectReference: {fileID: 0}
+    - target: {fileID: 8154957687562883361, guid: 834fd38242323a44a9cac7449aac6a6d, type: 3}
+      propertyPath: m_Center.y
+      value: -0.12546836
+      objectReference: {fileID: 0}
+    - target: {fileID: 8154957687562883361, guid: 834fd38242323a44a9cac7449aac6a6d, type: 3}
+      propertyPath: m_Center.z
+      value: 0.000000014956996
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

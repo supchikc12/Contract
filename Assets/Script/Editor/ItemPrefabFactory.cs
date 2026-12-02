@@ -153,8 +153,17 @@ public static class ItemPrefabFactory
         box.isTrigger = false;
         if (targetFilter.sharedMesh != null)
         {
-            box.size = targetFilter.sharedMesh.bounds.size;
-            box.center = targetFilter.sharedMesh.bounds.center;
+            // Границы меша в импорт-пространстве FBX бывают некорректны
+            // (юниты модели), поэтому коллайдер строим по габаритам рендерера источника.
+            Bounds sourceBounds = sourceRenderer != null
+                ? sourceRenderer.bounds
+                : targetFilter.sharedMesh.bounds;
+            Vector3 sourceCenter = sourceRenderer != null
+                ? sourceRenderer.bounds.center - sourceRenderer.transform.position
+                : targetFilter.sharedMesh.bounds.center;
+
+            box.size = sourceBounds.size;
+            box.center = sourceCenter;
         }
 
         Rigidbody body = instance.GetComponent<Rigidbody>();

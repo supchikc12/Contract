@@ -79,6 +79,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `Editor/ItemPrefabPaths.cs` | `ItemPrefabPaths` | пути и имена | папки по типу, `prefabName`, `EnsureFolder` |
 | `Editor/ItemCreationWizard.cs` | `ItemCreationWizard`, `ItemCreationType` | мастер создания | данные, сетка, prefabs и режим перезаписи в одном окне |
 | `Editor/LowPolyPlayerInstaller.cs` | `LowPolyPlayerInstaller` | установка модели игрока | встраивает skinned-модель, выравнивает по ригу, прячет примитивы |
+| `Editor/ItemIconRenderer.cs` | `ItemIconRenderer` | иконки из 3D-модели | рендер PNG с прозрачным фоном в `Textures/Items/...` |
 | `Editor/WeaponModSceneSetup.cs` | `WeaponModSceneSetup` | настройка тестовой сцены | Editor-only: слот разгрузки, окно модификации, расстановка заглушек |
 | `Inventory/ContextMenu/ContextMenuUI.cs` | `ContextMenuUI` | ПКМ-меню предмета | показ, позиционирование, кнопки действий |
 | `Inventory/ContextMenu/IItemAction.cs` | `IItemAction` | контракт действия меню | `ActionName`, `CanExecute`, `Execute` |
@@ -493,6 +494,7 @@ Runtime-состояние экземпляра.
 | `Editor/EffectDefinitionEditor.cs` | `EffectDefinitionEditor` | 4.19f |
 | `Editor/EffectsTestSceneBuilder.cs` | `EffectsTestSceneBuilder` | 4.19g |
 | `Editor/LowPolyPlayerInstaller.cs` | `LowPolyPlayerInstaller` | 4.19h |
+| `Editor/ItemIconRenderer.cs` | `ItemIconRenderer` | 4.19i |
 | `Effects/EffectTargetMask.cs` | `EffectTargetMask` | 4.27 |
 | `Effects/EffectVisibility.cs` | `EffectVisibility` | 4.27 |
 | `Effects/EffectTag.cs` | `EffectTag` | 4.27 |
@@ -689,6 +691,11 @@ MonoBehaviour на `Player`, создаётся автоматически из 
 проверка калибра и свободной ёмкости; счётчик на иконке «30/30» (`ItemView.UpdateMagazineDisplay`).
 Разгрузка: `UnloadMagazineAction` создаёт предметы из `modelPrefab2D` и раскладывает
 через `InventoryManager.TryAddItemToInventory`; если места нет — патроны остаются в магазине.
+
+Тестовый магазин `AK_Mag_30`: 3D-модель `Models/Items/Magazines/AK-47_magazine_30.fbx`,
+PBR-материал `Materials/Items/Magazines/AK_Mag_30.mat` (Standard: BaseColor, MetallicSmoothness,
+Normal, AO; встроенный материал FBX заремаплен на него), иконка срендерена
+`ItemIconRenderer` в `Textures/Items/Magazines/AK_Mag_30/AK_Mag_30_icon.png`.
 
 ### 4.3 `Inventory/Core/ItemPlacementValidator.cs` (283 строки)
 
@@ -1079,6 +1086,15 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 - записывает `modelRoot`, `driveModelBones` и `syncRigFromModel` в `PlayerProceduralBody`;
 - добавляет на `Player` компонент `PlayerAnimationDriver` и записывает его `modelRoot`;
 - повторный запуск удаляет старую модель и применяет заново.
+
+### 4.19i `Editor/ItemIconRenderer.cs` (111 строк)
+
+Меню `Tools/Contract/Render Item Icon (selected)`: рендерит иконку выделенного
+`ItemData` из его `sourceModel3D`/`modelPrefab3D`.
+
+- камера orthographic, вид 3/4, прозрачный фон, 256×256 PNG;
+- путь `Textures/Items/<категория>/<имя>/<имя>_icon.png`, спрайт с `alphaIsTransparency`;
+- результат записывается в `data.icon`; временные объекты убираются.
 
 ### 4.20 `Player/PlayerStamina.cs` (102 строки)
 

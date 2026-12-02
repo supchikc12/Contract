@@ -112,6 +112,10 @@ PrefabInstance:
       propertyPath: maxColumns
       value: 2
       objectReference: {fileID: 0}
+    - target: {fileID: 8291528633020955724, guid: 1b6a67ed68e99144e911efe391a924a4, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 1972784056632198208, guid: 9f64daea89e38ba4f9c2cb70b7e83f79, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

@@ -43,7 +43,7 @@ Assets/
       Modifications/   WeaponModSlotType, WeaponModdingUI, WeaponModSlotUI
     Editor/            ItemPrefabGenerator, ItemPrefabFactory, ItemPrefabPaths,
                        ItemCreationWizard, EffectDefinitionEditor, ContainerGridPacker,
-                       EffectsTestSceneBuilder, WeaponModSceneSetup
+                       EffectsTestSceneBuilder, WeaponModSceneSetup, ItemIconRenderer
   Scenes/MainWorld/    SampleScene.unity + NavMesh
   Prefabs/
     Inventory/         InventoryFrame, EquipmentSlot, InventoryCell, Button
@@ -60,8 +60,10 @@ Assets/
   Materials/
     Placeholders/    материалы заглушек
     Player/          материалы модели игрока (Skin, Shirt, Pants, Shoes, Eyes)
+    Items/Magazines/ AK_Mag_30.mat — PBR-материал магазина (Standard)
   Models/
     Player/          PlayerLowPoly.fbx — skinned-модель игрока (визуальный слой)
+    Items/Magazines/ AK-47_magazine_30.fbx — 3D-модель магазина АК
   Textures/
     UI/Inventory/      фон, сетка, иконки экипировки
     Items/             иконки контейнеров и оружия
@@ -189,6 +191,8 @@ Assets/
 - Если свободного слота и контейнера нет, подбор не происходит: предмет остаётся в мире,
   игрок видит сообщение «Нет свободного слота или контейнера».
 - Общего «главного» инвентаря-сетки больше нет: хранение только в слотах и контейнерах.
+- Иконки предметов можно рендерить из 3D-модели: выделить ItemData и
+  `Tools/Contract/Render Item Icon (selected)` — PNG в `Textures/Items/<категория>/<имя>`.
 - Магазин (`MagazineData`) — предмет с `ammoCapacity` и `caliber`. Патрон перетаскивается
   на иконку магазина — зарядка с проверкой калибра и ёмкости; счётчик «30/30» на иконке.
   ПКМ → «Разгрузить» возвращает патроны в инвентарь (если места нет — остаются в магазине).
