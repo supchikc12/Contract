@@ -148,22 +148,27 @@ public static class ItemPrefabFactory
         if (targetRenderer == null) targetRenderer = instance.AddComponent<MeshRenderer>();
         if (sourceRenderer != null) targetRenderer.sharedMaterials = sourceRenderer.sharedMaterials;
 
+        // Узлы FBX могут нести поворот и масштаб (например 270x и 100x): переносим их
+        // на корень предмета, чтобы меш рендерился в авторской ориентации,
+        // в реальных размерах и совпадал с коллайдером.
+        Vector3 bakeScale = sourceFilter.transform.lossyScale;
+        if (Mathf.Abs(bakeScale.x) < 0.0001f
+            || Mathf.Abs(bakeScale.y) < 0.0001f
+            || Mathf.Abs(bakeScale.z) < 0.0001f)
+            bakeScale = Vector3.one;
+
+        instance.transform.localRotation = sourceFilter.transform.rotation;
+        instance.transform.localScale = bakeScale;
+
         BoxCollider box = instance.GetComponent<BoxCollider>();
         if (box == null) box = instance.AddComponent<BoxCollider>();
         box.isTrigger = false;
         if (targetFilter.sharedMesh != null)
         {
-            // Границы меша в импорт-пространстве FBX бывают некорректны
-            // (юниты модели), поэтому коллайдер строим по габаритам рендерера источника.
-            Bounds sourceBounds = sourceRenderer != null
-                ? sourceRenderer.bounds
-                : targetFilter.sharedMesh.bounds;
-            Vector3 sourceCenter = sourceRenderer != null
-                ? sourceRenderer.bounds.center - sourceRenderer.transform.position
-                : targetFilter.sharedMesh.bounds.center;
-
-            box.size = sourceBounds.size;
-            box.center = sourceCenter;
+            // Поворот и масштаб источника уже перенесены на корень предмета,
+            // поэтому локальные границы меша совпадают с габаритами в мире.
+            box.size = targetFilter.sharedMesh.bounds.size;
+            box.center = targetFilter.sharedMesh.bounds.center;
         }
 
         Rigidbody body = instance.GetComponent<Rigidbody>();
