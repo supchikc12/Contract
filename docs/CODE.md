@@ -79,6 +79,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `Editor/ItemPrefabPaths.cs` | `ItemPrefabPaths` | пути и имена | папки по типу, `prefabName`, `EnsureFolder` |
 | `Editor/ItemCreationWizard.cs` | `ItemCreationWizard`, `ItemCreationType` | мастер создания | данные, сетка, prefabs и режим перезаписи в одном окне |
 | `Editor/LowPolyPlayerInstaller.cs` | `LowPolyPlayerInstaller` | установка модели игрока | встраивает skinned-модель, выравнивает по ригу, прячет примитивы |
+| `Editor/WeaponTargetsBuilder.cs` | `WeaponTargetsBuilder` | тестовые мишени | префаб мишени и площадка `TEST_WeaponTargets` |
 | `Editor/ItemIconRenderer.cs` | `ItemIconRenderer` | иконки из 3D-модели | рендер PNG с прозрачным фоном в `Textures/Items/...` |
 | `Editor/WeaponModSceneSetup.cs` | `WeaponModSceneSetup` | настройка тестовой сцены | Editor-only: слот разгрузки, окно модификации, расстановка заглушек |
 | `Inventory/ContextMenu/ContextMenuUI.cs` | `ContextMenuUI` | ПКМ-меню предмета | показ, позиционирование, кнопки действий |
@@ -130,6 +131,8 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `Player/PlayerCamera.cs` | `PlayerCamera` | обзор и камера | мышь, голова/тело, наклон, шаговая тряска, прыжок/приземление |
 | `Player/PlayerInventoryToggle.cs` | `PlayerInventoryToggle` | окно инвентаря | `I`, курсор, блокировка ввода движения, закрытие окна модификаций |
 | `Player/PlayerWeaponController.cs` | `PlayerWeaponController` | оружие в руках | клавиша `1`: модель из слота на `GG/TargetHand` и обратно |
+| `Weapons/WeaponShootingController.cs` | `WeaponShootingController` | стрельба | ЛКМ, темп `fireRate`, разброс, полуавто/авто (`B`) |
+| `Weapons/Projectile.cs` | `Projectile` | пуля | полёт со sweep-проверкой, урон частям тела |
 | `Player/PlayerPickupController.cs` | `PlayerPickupController` | подбор предметов | raycast из камеры, клавиша `E`, подсказка |
 | `Player/Health/BodyPartType.cs` | `BodyPartType` | зоны тела | enum из 16 зон: голова, шея, торс, таз, конечности |
 | `Player/Health/PlayerHealth.cs` | `PlayerHealth`, `BodyPartState` | здоровье игрока | хп всех зон, урон/лечение/сброс, события; не знает о модели |
@@ -232,6 +235,7 @@ Runtime-состояние экземпляра.
 | `data` | `ItemData` | ссылка на ассет |
 | `childrenUI` | GameObject | префаб 2D-версии (для мира) |
 | `currentStack` | int | текущее количество |
+| `fireMode` | int | режим огня оружия: 0 — полуавто, 1 — авто |
 | `currentDurability` | float | текущая прочность |
 | `containerItems` | `List<ItemStateData>` | runtime-содержимое контейнера; у магазина — патроны (не сериализуется) |
 | `installedMods` | `List<ItemStateData>` | установленные модификации оружия (не сериализуется) |
@@ -464,6 +468,8 @@ Runtime-состояние экземпляра.
 | `Player/PlayerCamera.cs` | `PlayerCamera` | 4.1b |
 | `Player/PlayerInventoryToggle.cs` | `PlayerInventoryToggle` | 4.1c |
 | `Player/PlayerWeaponController.cs` | `PlayerWeaponController` | 4.1d |
+| `Weapons/WeaponShootingController.cs` | `WeaponShootingController` | 4.1e |
+| `Weapons/Projectile.cs` | `Projectile` | 4.1f |
 | `Inventory/Core/InventoryManager.cs` | `InventoryManager` | 4.2 |
 | `Inventory/Core/InventoryStorage.cs` | `InventoryStorage` | 4.2a |
 | `Inventory/UI/InventoryContainerDock.cs` | `InventoryContainerDock` | 4.2b |
@@ -500,6 +506,7 @@ Runtime-состояние экземпляра.
 | `Editor/EffectsTestSceneBuilder.cs` | `EffectsTestSceneBuilder` | 4.19g |
 | `Editor/LowPolyPlayerInstaller.cs` | `LowPolyPlayerInstaller` | 4.19h |
 | `Editor/ItemIconRenderer.cs` | `ItemIconRenderer` | 4.19i |
+| `Editor/WeaponTargetsBuilder.cs` | `WeaponTargetsBuilder` | 4.19j |
 | `Effects/EffectTargetMask.cs` | `EffectTargetMask` | 4.27 |
 | `Effects/EffectVisibility.cs` | `EffectVisibility` | 4.27 |
 | `Effects/EffectTag.cs` | `EffectTag` | 4.27 |
@@ -601,6 +608,29 @@ Runtime-состояние экземпляра.
   `previewLocalEuler` из `EquippableData`; `Rigidbody` и `Collider` убираются;
 - в `Update` руки очищаются, если предмет пропал из слота (снят/выброшен);
 - прицел и стрельба пока не реализованы — это заглушка до моделей.
+
+### 4.1e `Weapons/WeaponShootingController.cs` (88 строк)
+
+Стрельба из оружия в руках (этап 1; патроны и перезарядка — следующие этапы).
+
+- ЛКМ: полуавто (`fireMode = 0`) — по клику, авто (`fireMode = 1`) — пока зажата;
+  переключатель — клавиша `B` (режим хранится в `ItemState.fireMode`).
+- Темп: `60 / FireRate`; `FireRate`, `Accuracy`, `Damage` берутся через
+  `WeaponEffectAggregator.GetValue` (эффекты оружия и персонажа).
+- Разброс — конус вокруг направления камеры: `hipSpreadDegrees / Accuracy`.
+- Выстрел — `Projectile.Fire` из камеры; точка дула появится вместе с моделью.
+
+### 4.1f `Weapons/Projectile.cs` (105 строк)
+
+Физическая пуля (заглушка-сфера без коллайдера).
+
+- `Fire(position, direction, speed, damage, penetration, shooterRoot)` — создаёт пулю.
+- Полёт в `Update` с `Physics.SphereCast` на шаг `speed * dt` (без туннелирования),
+  `QueryTriggerInteraction.Collide`, слои UI (3, 5, 6, 7) исключены.
+- Свои коллайдеры (`shooterRoot`) пропускаются — пуля летит дальше.
+- Попадание: `BodyPartHealth` → `DamageInfo(Ballistic, part, penetration)` →
+  `PlayerHealth.ApplyDamage` (броня/резисты уже работают).
+- Время жизни 5 с, после попадания уничтожается.
 
 ### 4.2 `Inventory/Core/InventoryManager.cs` (139 строк)
 
@@ -1119,6 +1149,15 @@ Editor-only сборщик тестовой площадки: ассеты эф�
   иконки и подгоняет холст под пропорцию ячейки (ширина:высота = `size.y:size.x`),
   чтобы ручная иконка не искажалась в сетке.
 
+### 4.19j `Editor/WeaponTargetsBuilder.cs` (110 строк)
+
+Меню `Tools/Contract/Build Weapon Test Targets`: префаб мишени и площадка.
+
+- префаб `Prefabs/Testing/Target.prefab`: корень с `PlayerHealth`, зоны-примитивы
+  `Head`/`Torso`/`Leg_L`/`Leg_R` с trigger-коллайдерами и `BodyPartHealth`;
+- материалы мишеней в `Materials/Testing` (TargetHead/TargetTorso/TargetLeg);
+- три мишени `TEST_WeaponTargets` в сцене; повторный запуск пересоздаёт площадку.
+
 ### 4.20 `Player/PlayerStamina.cs` (102 строки)
 
 Отдельный компонент стамины: только цифры и правила, без камеры и UI.
@@ -1341,7 +1380,7 @@ HUD инвентаря, создаётся из `InventoryManager.Awake` на о
 
 | Объект | Компоненты |
 |---|---|
-| `Player` | `CharacterController`, `PlayerMotor`, `PlayerCamera`, `PlayerInventoryToggle`, `PlayerPickupController`, `PlayerWeaponController`, `PlayerStamina`, `PlayerStaminaBar`, `PlayerProceduralBody`, `PlayerAnimationDriver`, `PlayerHealth`, `BodyPartInspectionUI`, `CharacterEffectAggregator`; runtime: `ConsumableUseController`, `EffectSaveController` |
+| `Player` | `CharacterController`, `PlayerMotor`, `PlayerCamera`, `PlayerInventoryToggle`, `PlayerPickupController`, `PlayerWeaponController`, `WeaponShootingController`, `PlayerStamina`, `PlayerStaminaBar`, `PlayerProceduralBody`, `PlayerAnimationDriver`, `PlayerHealth`, `BodyPartInspectionUI`, `CharacterEffectAggregator`; runtime: `ConsumableUseController`, `EffectSaveController` |
 | `TEST_Effects` | тестовая площадка: зоны `Zone_Fire_Torso`, `Zone_Fire_Legs`, `Zone_Poison`, `Zone_Cold`, `Zone_Electric`, `Anomaly_Fracture_Legs`, `Trap_Bleeding_Legs`; предметы `Test_Bandage_3D`, `Test_Painkiller_3D`, `Test_Medkit_3D`, `Test_ThermalSuit_3D` |
 | `Player/GG` | `MeshRenderer` (капсула, выключен в сцене), `CapsuleCollider`, дочерние `Head`, `TargetHand`, `TargetBackPack` |
 | `Player/GG/Head` | `MeshRenderer` (сфера, выключен в сцене), `SphereCollider`, `Main Camera`; дочерние `HeadVisual`, `Eye_L/R` |
@@ -1354,6 +1393,7 @@ HUD инвентаря, создаётся из `InventoryManager.Awake` на о
 | `Canvas/.../Slots` | `EquipmentSlotsManager` (создаёт `EquipmentSlot`, включая слот `Rig`) |
 | мир | префабы `*_3D`: `ItemState` + коллайдер, слой 8 (подбор по `E`) |
 | `TEST_Content` | тестовые мировые объекты: `KVAZIR_3D`, `AK-47_3D`, `WeaponMods_Placeholders`, `AK_Mag_3D` (магазин 30/7.62x39), `Ammo_762x39_3D` (стак 60) |
+| `TEST_WeaponTargets` | мишени `Target_1..3` (корень `PlayerHealth`, зоны `Head`/`Torso`/`Leg_L/R` с `BodyPartHealth`) |
 
 `PlayerInventoryToggle` сам находит `InventoryManager` в детях и подставляет его GameObject в
 `inventory`, поэтому имя объекта не важно, важен факт наличия компонента.
@@ -1408,6 +1448,7 @@ trigger: для осмотра/урона нужен `QueryTriggerInteraction.Co
 | Прыжок/приземление | `PlayerMotor`, `PlayerCamera` | мин. падение 3 м/с; подброс 0.25, посадка 0.6, сдвиг 0.08 м, затухание 9 |
 | Анимация тела | `PlayerProceduralBody` | мах 24°/42°, темп 7/14, наклон 7°, сгиб колен в приседе 45° |
 | Гибридная анимация | `PlayerAnimationDriver` | параметры `Speed`/`Strafe`/`Crouch`/`Lean`/`Grounded`; готов `Walk`, ждут `Idle`/`Run`/`CrouchIdle`/`CrouchWalk` (in place) |
+| Пуля | `Projectile`, `WeaponShootingController` | скорость 700 м/с, разброс 2°/Accuracy, время жизни 5 с |
 | Бар стамины (1080p) | `PlayerStaminaBar` | 280×20 px, масштаб 0.8…2.5 от высоты экрана |
 
 Размер предмета: `size = (высота, ширина)`. То есть `size.x` — количество строк,

@@ -22,6 +22,7 @@ Assets/
                        PlayerStamina, PlayerStaminaBar, PlayerProceduralBody,
                        PlayerAnimationDriver
     Player/Health/     PlayerHealth, BodyPartHealth, BodyPartType, BodyPartInspectionUI
+    Weapons/           Projectile, WeaponShootingController
     Effects/           StatType, StatModifier, EffectDefinition, EffectTargetMask,
                        EffectTargets, EffectVisibility, EffectTag, IEffectTarget,
                        EffectReceiver, ActiveEffect, CharacterEffectAggregator,
@@ -44,7 +45,8 @@ Assets/
       Modifications/   WeaponModSlotType, WeaponModdingUI, WeaponModSlotUI
     Editor/            ItemPrefabGenerator, ItemPrefabFactory, ItemPrefabPaths,
                        ItemCreationWizard, EffectDefinitionEditor, ContainerGridPacker,
-                       EffectsTestSceneBuilder, WeaponModSceneSetup, ItemIconRenderer
+                       EffectsTestSceneBuilder, WeaponModSceneSetup, ItemIconRenderer,
+                       WeaponTargetsBuilder
   Scenes/MainWorld/    SampleScene.unity + NavMesh
   Prefabs/
     Inventory/         InventoryFrame, EquipmentSlot, InventoryCell, Button
@@ -103,6 +105,9 @@ Assets/
 - `GG/Head/Main Camera` — камера от первого лица
 - `GG/TargetHand`, `GG/TargetBackPack` — точки крепления оружия и рюкзака
 - `MainTerrain`, `NavMesh`, `Directional Light`, `EventSystem`
+- `TEST_WeaponTargets` — мишени для стрельбы: корень с `PlayerHealth`, зоны
+  `Head`/`Torso`/`Leg_L/R` с `BodyPartHealth`; сборка —
+  `Tools/Contract/Build Weapon Test Targets`
 - `TEST_Content` — тестовые мировые предметы `KVAZIR_3D`, `AK-47_3D`, `AK-47_3D (1)`,
   `AK_Mag_3D`, `Ammo_762x39_3D`: `Rigidbody` + `ItemState`
 
@@ -198,6 +203,11 @@ Assets/
 - Если свободного слота и контейнера нет, подбор не происходит: предмет остаётся в мире,
   игрок видит сообщение «Нет свободного слота или контейнера».
 - Общего «главного» инвентаря-сетки больше нет: хранение только в слотах и контейнерах.
+- Стрельба (этап 1): `WeaponShootingController` — ЛКМ, полуавто/авто (`B`),
+  темп и разброс через `WeaponEffectAggregator`; `Projectile` — физическая пуля
+  со sweep-проверкой, урон через `BodyPartHealth` (броня/резисты работают).
+  Патроны, магазин в оружии, перезарядка, ADS, отдача и расход целостности —
+  следующие этапы.
 - Оружие в руки: `PlayerWeaponController`, клавиша `1` берёт основное оружие
   (`ItemCategory.Weapon`) из слота и ставит его 3D-модель на `GG/TargetHand`
   (позиция/поворот — `EquippableData.previewLocalPosition/previewLocalEuler`);

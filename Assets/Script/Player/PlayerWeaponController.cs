@@ -15,6 +15,18 @@ public class PlayerWeaponController : MonoBehaviour
     private GameObject handModel;
     private string handItemId;
 
+    public bool IsInHands => handModel != null;
+    public Transform HandModel => handModel != null ? handModel.transform : null;
+
+    public ItemInstance CurrentWeapon
+    {
+        get
+        {
+            if (currentSlot == null || currentSlot.IsEmpty) return null;
+            return currentSlot.GetEquippedInstance();
+        }
+    }
+
     private void Awake()
     {
         if (handAnchor == null)

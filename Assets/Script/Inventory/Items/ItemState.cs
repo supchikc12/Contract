@@ -13,6 +13,8 @@ public class ItemState : MonoBehaviour
     public float currentDurability = 100f;
     [Tooltip("Остаток применений расходника; -1 = ещё не инициализировано")]
     public int currentUses = -1;
+    [Tooltip("Режим огня: 0 — полуавто, 1 — авто")]
+    public int fireMode = 1;
     [Header("Содержимое контейнера")]
     public List<ItemStateData> containerItems = new List<ItemStateData>();
     [Header("Установленные модификации")]
