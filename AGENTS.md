@@ -18,6 +18,7 @@ Assets/
   Script/
     Player/            PlayerMotor (движение), PlayerCamera (обзор/тряска),
                        PlayerInventoryToggle (I, курсор), PlayerPickupController (подбор по E),
+                       PlayerWeaponController (оружие в руках, клавиша 1),
                        PlayerStamina, PlayerStaminaBar, PlayerProceduralBody,
                        PlayerAnimationDriver
     Player/Health/     PlayerHealth, BodyPartHealth, BodyPartType, BodyPartInspectionUI
@@ -191,6 +192,10 @@ Assets/
 - Если свободного слота и контейнера нет, подбор не происходит: предмет остаётся в мире,
   игрок видит сообщение «Нет свободного слота или контейнера».
 - Общего «главного» инвентаря-сетки больше нет: хранение только в слотах и контейнерах.
+- Оружие в руки: `PlayerWeaponController`, клавиша `1` берёт основное оружие
+  (`ItemCategory.Weapon`) из слота и ставит его 3D-модель на `GG/TargetHand`
+  (позиция/поворот — `EquippableData.previewLocalPosition/previewLocalEuler`);
+  повторная `1` убирает обратно. Пока 3D — заглушки; прицел и стрельба позже.
 - Иконки предметов можно рендерить из 3D-модели: выделить ItemData и
   `Tools/Contract/Render Item Icon (selected)` — PNG в `Textures/Items/<категория>/<имя>`.
   Ручные иконки подгоняются под ячейки: `Tools/Contract/Fit Item Icon To Cells (selected)`

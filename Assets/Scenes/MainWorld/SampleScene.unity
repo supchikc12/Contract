@@ -2335,6 +2335,7 @@ GameObject:
   - component: {fileID: 553235946}
   - component: {fileID: 553235948}
   - component: {fileID: 553235949}
+  - component: {fileID: 553235950}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -2662,6 +2663,21 @@ MonoBehaviour:
   strafeSmoothing: 10
   crouchSmoothing: 8
   referenceSpeed: 8
+--- !u!114 &553235950
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 553235933}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 90ef7fb03937f2c408750694caa88eeb, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerWeaponController
+  handAnchor: {fileID: 0}
+  primaryKey: 49
+  weaponCategory: 1
 --- !u!1 &553378760
 GameObject:
   m_ObjectHideFlags: 0
@@ -6035,27 +6051,27 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 1154392002845356287, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1154392002845356287, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_AnchorMin.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 1154392002845356287, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 0
+      value: 320
       objectReference: {fileID: 0}
     - target: {fileID: 1154392002845356287, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 0
+      value: 300
       objectReference: {fileID: 0}
     - target: {fileID: 1154392002845356287, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 0
+      value: 168
       objectReference: {fileID: 0}
     - target: {fileID: 1154392002845356287, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: 0
+      value: -468
       objectReference: {fileID: 0}
     - target: {fileID: 2801248899923685661, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_IsActive
@@ -6095,27 +6111,27 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8379341053470735574, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_AnchorMax.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8379341053470735574, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_AnchorMin.y
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8379341053470735574, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 0
+      value: 320
       objectReference: {fileID: 0}
     - target: {fileID: 8379341053470735574, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_SizeDelta.y
-      value: 0
+      value: 300
       objectReference: {fileID: 0}
     - target: {fileID: 8379341053470735574, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_AnchoredPosition.x
-      value: 0
+      value: 168
       objectReference: {fileID: 0}
     - target: {fileID: 8379341053470735574, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: 0
+      value: -158
       objectReference: {fileID: 0}
     - target: {fileID: 8509959211595351722, guid: c5692029ad1d6e34e90b13e7a9025484, type: 3}
       propertyPath: m_fontColor32.rgba

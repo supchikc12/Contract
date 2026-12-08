@@ -129,6 +129,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `Player/PlayerMotor.cs` | `PlayerMotor` | движение игрока | WASD, бег, присед, прыжок, гравитация, `CharacterController.Move` |
 | `Player/PlayerCamera.cs` | `PlayerCamera` | обзор и камера | мышь, голова/тело, наклон, шаговая тряска, прыжок/приземление |
 | `Player/PlayerInventoryToggle.cs` | `PlayerInventoryToggle` | окно инвентаря | `I`, курсор, блокировка ввода движения, закрытие окна модификаций |
+| `Player/PlayerWeaponController.cs` | `PlayerWeaponController` | оружие в руках | клавиша `1`: модель из слота на `GG/TargetHand` и обратно |
 | `Player/PlayerPickupController.cs` | `PlayerPickupController` | подбор предметов | raycast из камеры, клавиша `E`, подсказка |
 | `Player/Health/BodyPartType.cs` | `BodyPartType` | зоны тела | enum из 16 зон: голова, шея, торс, таз, конечности |
 | `Player/Health/PlayerHealth.cs` | `PlayerHealth`, `BodyPartState` | здоровье игрока | хп всех зон, урон/лечение/сброс, события; не знает о модели |
@@ -460,6 +461,7 @@ Runtime-состояние экземпляра.
 | `Player/PlayerPickupController.cs` | `PlayerPickupController` | 4.1a |
 | `Player/PlayerCamera.cs` | `PlayerCamera` | 4.1b |
 | `Player/PlayerInventoryToggle.cs` | `PlayerInventoryToggle` | 4.1c |
+| `Player/PlayerWeaponController.cs` | `PlayerWeaponController` | 4.1d |
 | `Inventory/Core/InventoryManager.cs` | `InventoryManager` | 4.2 |
 | `Inventory/Core/InventoryStorage.cs` | `InventoryStorage` | 4.2a |
 | `Inventory/UI/InventoryContainerDock.cs` | `InventoryContainerDock` | 4.2b |
@@ -585,6 +587,18 @@ Runtime-состояние экземпляра.
 - `SetOpen(bool)` включает/выключает `Inventory`, меняет курсор, ставит
   `PlayerMotor.InputEnabled = !open` и закрывает `WeaponModdingUI` при закрытии.
 - `IsOpen` — единая точка проверки для подбора и бара стамины.
+
+### 4.1d `Player/PlayerWeaponController.cs` (114 строк)
+
+Берёт оружие в руки из слота экипировки. Клавиша `1` — основное оружие
+(`ItemCategory.Weapon`).
+
+- `ToggleWeapon(category)` — если в руках пусто, берёт модель из слота; иначе убирает.
+- Слот ищется по `AcceptsCategory` среди всех `EquipmentSlot`;
+- в руках — `Instantiate(modelPrefab3D)` под `GG/TargetHand` с `previewLocalPosition`/
+  `previewLocalEuler` из `EquippableData`; `Rigidbody` и `Collider` убираются;
+- в `Update` руки очищаются, если предмет пропал из слота (снят/выброшен);
+- прицел и стрельба пока не реализованы — это заглушка до моделей.
 
 ### 4.2 `Inventory/Core/InventoryManager.cs` (139 строк)
 
@@ -1319,7 +1333,7 @@ HUD инвентаря, создаётся из `InventoryManager.Awake` на о
 
 | Объект | Компоненты |
 |---|---|
-| `Player` | `CharacterController`, `PlayerMotor`, `PlayerCamera`, `PlayerInventoryToggle`, `PlayerPickupController`, `PlayerStamina`, `PlayerStaminaBar`, `PlayerProceduralBody`, `PlayerAnimationDriver`, `PlayerHealth`, `BodyPartInspectionUI`, `CharacterEffectAggregator`; runtime: `ConsumableUseController`, `EffectSaveController` |
+| `Player` | `CharacterController`, `PlayerMotor`, `PlayerCamera`, `PlayerInventoryToggle`, `PlayerPickupController`, `PlayerWeaponController`, `PlayerStamina`, `PlayerStaminaBar`, `PlayerProceduralBody`, `PlayerAnimationDriver`, `PlayerHealth`, `BodyPartInspectionUI`, `CharacterEffectAggregator`; runtime: `ConsumableUseController`, `EffectSaveController` |
 | `TEST_Effects` | тестовая площадка: зоны `Zone_Fire_Torso`, `Zone_Fire_Legs`, `Zone_Poison`, `Zone_Cold`, `Zone_Electric`, `Anomaly_Fracture_Legs`, `Trap_Bleeding_Legs`; предметы `Test_Bandage_3D`, `Test_Painkiller_3D`, `Test_Medkit_3D`, `Test_ThermalSuit_3D` |
 | `Player/GG` | `MeshRenderer` (капсула, выключен в сцене), `CapsuleCollider`, дочерние `Head`, `TargetHand`, `TargetBackPack` |
 | `Player/GG/Head` | `MeshRenderer` (сфера, выключен в сцене), `SphereCollider`, `Main Camera`; дочерние `HeadVisual`, `Eye_L/R` |
