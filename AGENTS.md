@@ -64,9 +64,11 @@ Assets/
     Placeholders/    материалы заглушек
     Player/          материалы модели игрока (Skin, Shirt, Pants, Shoes, Eyes)
     Items/Magazines/ AK_Mag_30.mat — PBR-материал магазина (Standard)
+    Items/Weapons/   M_AK_Metal.mat, M_AK_Polymer.mat — материалы АК
   Models/
     Player/          HumanHighPoly.fbx — модель игрока (Generic-риг + клип Walk)
     Items/Magazines/ AK-47_magazine_30.fbx — 3D-модель магазина АК
+    Items/Weapons/   AK-47/AK-47.fbx — 3D-модель АК (Body + пустышки Muzzle/MagazineSocket/AimPoint)
   Animations/
     Player/          PlayerLocomotion.controller — контроллер гибридной анимации
   Textures/
@@ -109,7 +111,7 @@ Assets/
   `Head`/`Torso`/`Leg_L/R` с `BodyPartHealth`; сборка —
   `Tools/Contract/Build Weapon Test Targets`
 - `TEST_Content` — тестовые мировые предметы `KVAZIR_3D`, `AK-47_3D`, `AK-47_3D (1)`,
-  `AK_Mag_3D`, `Ammo_762x39_3D`: `Rigidbody` + `ItemState`
+  `AK_Mag_3D`, `AK_Mag_3D (2)`, `Ammo_762x39_3D`: `Rigidbody` + `ItemState`
 
 ## Слои (Layer)
 
@@ -203,6 +205,16 @@ Assets/
 - Если свободного слота и контейнера нет, подбор не происходит: предмет остаётся в мире,
   игрок видит сообщение «Нет свободного слота или контейнера».
 - Общего «главного» инвентаря-сетки больше нет: хранение только в слотах и контейнерах.
+- Модель АК-47 подключена: `Models/Items/Weapons/AK-47/AK-47.fbx` (6576 трис,
+  материалы `M_AK_Metal`/`M_AK_Polymer`), сгенерированный 3D-префаб используется
+  и как мировой предмет, и в руках. Пустышки `Muzzle`/`MagazineSocket`/`AimPoint`
+  есть в модели, но код пока стреляет из камеры — переключение на дуло позже.
+- Магазин в оружии (этап 2): drag магазина на иконку оружия (в слоте или в контейнере) —
+  проверка калибра, старый магазин уходит в инвентарь. У оружия есть `installedMagazine`,
+  `chambered`/`chamberedAmmo` (+1 в патроннике). **R** — перезарядка в две стадии
+  (извлечь/вставить), тайминги `ejectTime`/`insertTime` делятся на `ReloadSpeed`;
+  прерывается спринтом/выстрелом/сменой оружия. ПКМ по оружию → «Извлечь магазин».
+  Временный счётчик патронов — `OnGUI` в `WeaponShootingController` (полный HUD — этап 4).
 - Стрельба (этап 1): `WeaponShootingController` — ЛКМ, полуавто/авто (`B`),
   темп и разброс через `WeaponEffectAggregator`; `Projectile` — физическая пуля
   со sweep-проверкой, урон через `BodyPartHealth` (броня/резисты работают).
@@ -267,3 +279,6 @@ Assets/
   после появления настоящих моделей их нужно заменить.
 - `EventSystem` использует `StandaloneInputModule` (старый Input Manager). Если проект
   перейдёт на новый Input System — заменить на `InputSystemUIInputModule`, иначе UI не реагирует.
+- Модель АК-47 пока в «едином Body» варианте: сокетов под моды (Stock/Grip/Muzzle/Scope
+  и т.д.) нет. Для тарковской сборки нужна версия с отдельными деталями и
+  `Socket_*`, после чего добавим визуальную сборку модов.

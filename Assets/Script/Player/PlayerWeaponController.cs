@@ -90,9 +90,14 @@ public class PlayerWeaponController : MonoBehaviour
         GameObject model = Instantiate(data.data.modelPrefab3D, handAnchor);
         model.name = data.data.itemName + "_Hands";
 
+        // Поворот из ассета добавляется к базовому повороту префаба
+        // (у сгенерированных из FBX предметов он не нулевой).
         EquippableData equip = data.data as EquippableData;
+        Quaternion baseRotation = model.transform.localRotation;
+        Vector3 previewEuler = equip != null ? equip.previewLocalEuler : Vector3.zero;
+
         model.transform.localPosition = equip != null ? equip.previewLocalPosition : Vector3.zero;
-        model.transform.localEulerAngles = equip != null ? equip.previewLocalEuler : Vector3.zero;
+        model.transform.localRotation = baseRotation * Quaternion.Euler(previewEuler);
 
         // В руках предмет не должен падать и сталкиваться с миром
         Rigidbody body = model.GetComponent<Rigidbody>();

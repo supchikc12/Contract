@@ -85,7 +85,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `Inventory/ContextMenu/ContextMenuUI.cs` | `ContextMenuUI` | ПКМ-меню предмета | показ, позиционирование, кнопки действий |
 | `Inventory/ContextMenu/IItemAction.cs` | `IItemAction` | контракт действия меню | `ActionName`, `CanExecute`, `Execute` |
 | `Inventory/ContextMenu/IInventoryClickHandler.cs` | `IInventoryClickHandler` | контракт кликов по предмету | ЛКМ/ПКМ-события для `ItemInstance` |
-| `Inventory/ContextMenu/ItemActions.cs` | `DropAction`, `UseAction`, `EquipeItem`, `ModifyWeaponAction`, `UnequipAction`, `UnloadMagazineAction`, `SplitAction` | действия контекстного меню | один класс = одно действие; UI и хранение не трогает |
+| `Inventory/ContextMenu/ItemActions.cs` | `DropAction`, `UseAction`, `EquipeItem`, `ModifyWeaponAction`, `UnequipAction`, `EjectMagazineAction`, `UnloadMagazineAction`, `SplitAction` | действия контекстного меню | один класс = одно действие; UI и хранение не трогает |
 | `Inventory/Core/InventoryCell.cs` | `InventoryCell` | ячейка 1×1 | координаты, `fullness`, `isAvailable`, `pocketId`, `allowedCategories` |
 | `Inventory/Core/InventoryGrid.cs` | `InventoryGrid` | фильтр сетки | `allowedTypes`, `isContainerGrid`, статический `FindInParents` |
 | `Inventory/Core/InventoryManager.cs` | `InventoryManager` | координатор инвентаря | singleton, ссылки, drag-события и публичный API; хранение/UI вынесены |
@@ -133,6 +133,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `Player/PlayerWeaponController.cs` | `PlayerWeaponController` | оружие в руках | клавиша `1`: модель из слота на `GG/TargetHand` и обратно |
 | `Weapons/WeaponShootingController.cs` | `WeaponShootingController` | стрельба | ЛКМ, темп `fireRate`, разброс, полуавто/авто (`B`) |
 | `Weapons/Projectile.cs` | `Projectile` | пуля | полёт со sweep-проверкой, урон частям тела |
+| `Weapons/WeaponReloadController.cs` | `WeaponReloadController` | перезарядка | две стадии: извлечь/вставить, прерывания |
 | `Player/PlayerPickupController.cs` | `PlayerPickupController` | подбор предметов | raycast из камеры, клавиша `E`, подсказка |
 | `Player/Health/BodyPartType.cs` | `BodyPartType` | зоны тела | enum из 16 зон: голова, шея, торс, таз, конечности |
 | `Player/Health/PlayerHealth.cs` | `PlayerHealth`, `BodyPartState` | здоровье игрока | хп всех зон, урон/лечение/сброс, события; не знает о модели |
@@ -197,7 +198,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | Класс | Дополнительные поля |
 |---|---|
 | `EquippableData` | `equipmentSlot`, `previewLocalPosition`, `previewLocalEuler` |
-| `WeaponData` | `weaponClass`, `damage`, `fireRate`, `caliber`, `recoil`, `accuracy`, `allowedModSlots` |
+| `WeaponData` | `weaponClass`, `damage`, `fireRate`, `caliber`, `recoil`, `accuracy`, `ejectTime`, `insertTime`, `allowedModSlots` |
 | `ArmorData` | `armorSlot`, `armorClass`, `damageReduction` |
 | `ClothingData` | `clothingSlot`, `insulation` |
 | `ContainerData` | `grid` (`ContainerGridData`) |
@@ -236,6 +237,9 @@ Runtime-состояние экземпляра.
 | `childrenUI` | GameObject | префаб 2D-версии (для мира) |
 | `currentStack` | int | текущее количество |
 | `fireMode` | int | режим огня оружия: 0 — полуавто, 1 — авто |
+| `installedMagazine` | `ItemStateData` | установленный в оружие магазин (снимок с патронами) |
+| `chambered` | bool | есть ли патрон в патроннике |
+| `chamberedAmmo` | `AmmoData` | тип патрона в патроннике |
 | `currentDurability` | float | текущая прочность |
 | `containerItems` | `List<ItemStateData>` | runtime-содержимое контейнера; у магазина — патроны (не сериализуется) |
 | `installedMods` | `List<ItemStateData>` | установленные модификации оружия (не сериализуется) |
@@ -407,6 +411,7 @@ Runtime-состояние экземпляра.
 | Использовать | `UseAction` | расходник | эффекты/лечение, выбор части тела, расход стака |
 | Экипировать | `EquipeItem` | оружие/броня/шлем/рюкзак, не в слоте | ищет первый подходящий пустой слот |
 | Снять | `UnequipAction` | предмет лежит в слоте | `EquipmentSlot.UnequipItem` |
+| Извлечь магазин | `EjectMagazineAction` | оружие с установленным магазином | снимок магазина становится предметом в инвентаре |
 | Разгрузить | `UnloadMagazineAction` | магазин с патронами | создаёт патроны из `containerItems` и раскладывает по инвентарю |
 | Разделить | `SplitAction` | стак > 1, не в слоте | делит пополам, клонирует объект |
 
@@ -470,6 +475,7 @@ Runtime-состояние экземпляра.
 | `Player/PlayerWeaponController.cs` | `PlayerWeaponController` | 4.1d |
 | `Weapons/WeaponShootingController.cs` | `WeaponShootingController` | 4.1e |
 | `Weapons/Projectile.cs` | `Projectile` | 4.1f |
+| `Weapons/WeaponReloadController.cs` | `WeaponReloadController` | 4.1g |
 | `Inventory/Core/InventoryManager.cs` | `InventoryManager` | 4.2 |
 | `Inventory/Core/InventoryStorage.cs` | `InventoryStorage` | 4.2a |
 | `Inventory/UI/InventoryContainerDock.cs` | `InventoryContainerDock` | 4.2b |
@@ -605,7 +611,9 @@ Runtime-состояние экземпляра.
 - `ToggleWeapon(category)` — если в руках пусто, берёт модель из слота; иначе убирает.
 - Слот ищется по `AcceptsCategory` среди всех `EquipmentSlot`;
 - в руках — `Instantiate(modelPrefab3D)` под `GG/TargetHand` с `previewLocalPosition`/
-  `previewLocalEuler` из `EquippableData`; `Rigidbody` и `Collider` убираются;
+  `previewLocalEuler` из `EquippableData`; поворот из ассета добавляется к базовому
+  повороту префаба (у сгенерированных из FBX предметов он не нулевой);
+  `Rigidbody` и `Collider` убираются;
 - в `Update` руки очищаются, если предмет пропал из слота (снят/выброшен);
 - прицел и стрельба пока не реализованы — это заглушка до моделей.
 
@@ -619,6 +627,10 @@ Runtime-состояние экземпляра.
   `WeaponEffectAggregator.GetValue` (эффекты оружия и персонажа).
 - Разброс — конус вокруг направления камеры: `hipSpreadDegrees / Accuracy`.
 - Выстрел — `Projectile.Fire` из камеры; точка дула появится вместе с моделью.
+- Патроны: если патронник пуст — `MagazineService.TakeRound` подаёт патрон из установленного
+  магазина; магазин пуст — клик впустую. Урон = `damage × AmmoData.damageMultiplier × эффекты`,
+  пробитие — `AmmoData.penetration`.
+- Временный `OnGUI`-счётчик «патроны +1 / ёмкость» и прогресс перезарядки (полный HUD — этап 4).
 
 ### 4.1f `Weapons/Projectile.cs` (105 строк)
 
@@ -631,6 +643,21 @@ Runtime-состояние экземпляра.
 - Попадание: `BodyPartHealth` → `DamageInfo(Ballistic, part, penetration)` →
   `PlayerHealth.ApplyDamage` (броня/резисты уже работают).
 - Время жизни 5 с, после попадания уничтожается.
+
+### 4.1g `Weapons/WeaponReloadController.cs` (161 строка)
+
+Перезарядка в две стадии.
+
+- **R** — старт, если в инвентаре есть запасной магазин совместимого калибра с патронами.
+- Стадия 1 «извлечь» (`WeaponData.ejectTime`): по завершении установленный магазин
+  создаётся предметом из `modelPrefab2D` и уходит в инвентарь; некуда — перезарядка отменяется.
+  Стадия необратима.
+- Стадия 2 «вставить» (`WeaponData.insertTime`): берётся **самый полный** запасной
+  магазин, его снимок становится `installedMagazine`, предмет уничтожается.
+  При прерывании стадия начинается заново; патрон в патроннике сохраняется.
+- Прерывания: спринт (`PlayerMotor.IsSprinting`), выстрел (ЛКМ), смена оружия.
+- Тайминги делятся на `StatType.ReloadSpeed` из `WeaponEffectAggregator`;
+  шаг времени ограничен `Min(Time.deltaTime, 0.1)`, чтобы фриз кадра не проскакивал стадии.
 
 ### 4.2 `Inventory/Core/InventoryManager.cs` (139 строк)
 
@@ -733,16 +760,34 @@ MonoBehaviour на `Player`, создаётся автоматически из 
 | `AddRounds(ItemState, AmmoData, int)` | доливает в существующие стаки, остаток — новыми |
 | `TakeAll(ItemState)` | забирает всё содержимое списком снимков |
 | `PutBack(ItemState, ItemStateData)` | возвращает снимок обратно (если некуда деть) |
+| `CanInstall(WeaponData, MagazineData)` | калибр оружия и магазина совпадает |
+| `Install(ItemState, ItemInstance)` | установка магазина в оружие; старый — в инвентарь |
+| `EjectInstalled(ItemState)` | снятие установленного магазина в инвентарь |
+| `GetInstalledRounds/GetInstalledCapacity` | патроны и ёмкость установленного магазина |
+| `TakeRound(ItemState)` | один патрон из установленного магазина (подача в патронник) |
 
 Зарядка: перетаскивание патрона на иконку магазина (`ItemInstance.TryLoadMagazine`),
 проверка калибра и свободной ёмкости; счётчик на иконке «30/30» (`ItemView.UpdateMagazineDisplay`).
 Разгрузка: `UnloadMagazineAction` создаёт предметы из `modelPrefab2D` и раскладывает
 через `InventoryManager.TryAddItemToInventory`; если места нет — патроны остаются в магазине.
 
+Магазин в оружии: drag магазина на иконку оружия (в слоте или в контейнере) —
+
+`ItemInstance.TryPlaceOn` → `TryInstallMagazine` → `MagazineService.Install`; проверка калибра,
+старый магазин уходит в инвентарь. У оружия поля `installedMagazine`, `chambered`,
+`chamberedAmmo`; стрельба сначала тратит патронник, затем подаёт следующий патрон из магазина.
+
 Тестовый магазин `AK_Mag_30`: 3D-модель `Models/Items/Magazines/AK-47_magazine_30.fbx`,
 PBR-материал `Materials/Items/Magazines/AK_Mag_30.mat` (Standard: BaseColor, MetallicSmoothness,
 Normal, AO; встроенный материал FBX заремаплен на него), иконка срендерена
 `ItemIconRenderer` в `Textures/Items/Magazines/AK_Mag_30/AK_Mag_30_icon.png`.
+
+Модель АК-47: `Models/Items/Weapons/AK-47/AK-47.fbx` (6576 трис, габариты
+0.073×0.25×0.88 м, пивот у рукоятки). Иерархия: `AK-47 → Body` (единый меш),
+пустышки `Muzzle`, `MagazineSocket`, `AimPoint`. Материалы
+`Materials/Items/Weapons/M_AK_Metal.mat` (metallic 0.85) и `M_AK_Polymer.mat`,
+встроенные материалы FBX заремаплены. 3D-префаб используется и в мире, и в руках.
+Сокетов под моды в модели пока нет — версия с `Socket_*` будет отдельно.
 
 ### 4.3 `Inventory/Core/ItemPlacementValidator.cs` (283 строки)
 
@@ -1392,7 +1437,7 @@ HUD инвентаря, создаётся из `InventoryManager.Awake` на о
 | `Canvas` | `ContextMenuUI`, слоты экипировки, `Conteyner` |
 | `Canvas/.../Slots` | `EquipmentSlotsManager` (создаёт `EquipmentSlot`, включая слот `Rig`) |
 | мир | префабы `*_3D`: `ItemState` + коллайдер, слой 8 (подбор по `E`) |
-| `TEST_Content` | тестовые мировые объекты: `KVAZIR_3D`, `AK-47_3D`, `WeaponMods_Placeholders`, `AK_Mag_3D` (магазин 30/7.62x39), `Ammo_762x39_3D` (стак 60) |
+| `TEST_Content` | тестовые мировые объекты: `KVAZIR_3D`, `AK-47_3D`, `WeaponMods_Placeholders`, `AK_Mag_3D` и `AK_Mag_3D (2)` (магазины 30/7.62x39), `Ammo_762x39_3D` (стак 60) |
 | `TEST_WeaponTargets` | мишени `Target_1..3` (корень `PlayerHealth`, зоны `Head`/`Torso`/`Leg_L/R` с `BodyPartHealth`) |
 
 `PlayerInventoryToggle` сам находит `InventoryManager` в детях и подставляет его GameObject в
@@ -1449,6 +1494,7 @@ trigger: для осмотра/урона нужен `QueryTriggerInteraction.Co
 | Анимация тела | `PlayerProceduralBody` | мах 24°/42°, темп 7/14, наклон 7°, сгиб колен в приседе 45° |
 | Гибридная анимация | `PlayerAnimationDriver` | параметры `Speed`/`Strafe`/`Crouch`/`Lean`/`Grounded`; готов `Walk`, ждут `Idle`/`Run`/`CrouchIdle`/`CrouchWalk` (in place) |
 | Пуля | `Projectile`, `WeaponShootingController` | скорость 700 м/с, разброс 2°/Accuracy, время жизни 5 с |
+| Перезарядка | `WeaponData` | извлечение 1.2 с, вставка 1.5 с (делятся на ReloadSpeed) |
 | Бар стамины (1080p) | `PlayerStaminaBar` | 280×20 px, масштаб 0.8…2.5 от высоты экрана |
 
 Размер предмета: `size = (высота, ширина)`. То есть `size.x` — количество строк,
