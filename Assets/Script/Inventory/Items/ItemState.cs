@@ -19,6 +19,10 @@ public class ItemState : MonoBehaviour
     public List<ItemStateData> containerItems = new List<ItemStateData>();
     [Header("Установленные модификации")]
     [System.NonSerialized] public List<ItemStateData> installedMods = new List<ItemStateData>();
+    [Header("Магазин и патронник")]
+    [System.NonSerialized] public ItemStateData installedMagazine;
+    [System.NonSerialized] public bool chambered;
+    [System.NonSerialized] public AmmoData chamberedAmmo;
     [Header("Уникальная информация")]
     public string uniqueId;
 

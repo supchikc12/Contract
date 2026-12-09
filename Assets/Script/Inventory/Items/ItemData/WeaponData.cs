@@ -13,6 +13,12 @@ public class WeaponData : EquippableData
     public float recoil = 1f;
     public float accuracy = 1f;
 
+    [Header("Перезарядка")]
+    [Tooltip("Время извлечения магазина, секунды")]
+    public float ejectTime = 1.2f;
+    [Tooltip("Время вставки магазина, секунды")]
+    public float insertTime = 1.5f;
+
     [Header("Модификации")]
     public List<WeaponModSlotType> allowedModSlots = new List<WeaponModSlotType>();
 }

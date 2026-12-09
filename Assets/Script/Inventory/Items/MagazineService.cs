@@ -83,4 +83,112 @@ public static class MagazineService
 
         state.containerItems.Add(data);
     }
+
+    // --- Магазин в оружии ---
+
+    public static bool CanInstall(WeaponData weapon, MagazineData magazine)
+    {
+        return weapon != null && magazine != null && weapon.caliber == magazine.caliber;
+    }
+
+    // Снимает установленный магазин и кладёт его в инвентарь.
+    public static bool EjectInstalled(ItemState weaponState)
+    {
+        if (weaponState == null || weaponState.installedMagazine.data == null) return false;
+
+        InventoryManager manager = InventoryManager.Instance;
+        ItemStateData data = weaponState.installedMagazine;
+
+        if (manager != null && data.data != null && data.data.modelPrefab2D != null)
+        {
+            GameObject obj = Object.Instantiate(data.data.modelPrefab2D, manager.transform);
+            ItemInstance item = obj != null ? obj.GetComponent<ItemInstance>() : null;
+            if (item == null)
+            {
+                if (obj != null) Object.Destroy(obj);
+                return false;
+            }
+
+            ItemState itemState = item.GetItemState();
+            if (itemState != null) itemState.SetStateData(data);
+            item.Init();
+
+            if (manager.TryAddItemToInventory(item))
+            {
+                weaponState.installedMagazine = default;
+                return true;
+            }
+
+            Object.Destroy(obj);
+            return false;
+        }
+
+        // Инвентаря нет (недоступен) — магазин остаётся в оружии
+        return false;
+    }
+
+    // Устанавливает магазин-предмет в оружие; старый — в инвентарь.
+    // Возвращает true; предмет-магазин уничтожается вызывающим.
+    public static bool Install(ItemState weaponState, ItemInstance magazineItem)
+    {
+        if (weaponState == null || magazineItem == null) return false;
+
+        ItemState magState = magazineItem.GetItemState();
+        WeaponData weapon = weaponState.data as WeaponData;
+        MagazineData magazine = magState != null ? magState.data as MagazineData : null;
+        if (!CanInstall(weapon, magazine)) return false;
+
+        if (weaponState.installedMagazine.data != null && !EjectInstalled(weaponState))
+            return false;
+
+        weaponState.installedMagazine = magState.GetStateData();
+        return true;
+    }
+
+    // Патроны в установленном магазине оружия
+    public static int GetInstalledRounds(ItemState weaponState)
+    {
+        if (weaponState == null || weaponState.installedMagazine.data == null) return 0;
+
+        List<ItemStateData> items = weaponState.installedMagazine.containerItems;
+        if (items == null) return 0;
+
+        int rounds = 0;
+        for (int i = 0; i < items.Count; i++)
+            rounds += items[i].currentStack;
+
+        return rounds;
+    }
+
+    // Ёмкость установленного магазина (0, если магазин не установлен)
+    public static int GetInstalledCapacity(ItemState weaponState)
+    {
+        if (weaponState == null || weaponState.installedMagazine.data == null) return 0;
+
+        MagazineData magazine = weaponState.installedMagazine.data as MagazineData;
+        return magazine != null ? magazine.ammoCapacity : 0;
+    }
+
+    // Достаёт один патрон из установленного магазина (подача в патронник)
+    public static AmmoData TakeRound(ItemState weaponState)
+    {
+        if (weaponState == null || weaponState.installedMagazine.data == null) return null;
+
+        List<ItemStateData> items = weaponState.installedMagazine.containerItems;
+        if (items == null || items.Count == 0) return null;
+
+        ItemStateData entry = items[0];
+        AmmoData ammo = entry.data as AmmoData;
+        if (ammo == null)
+        {
+            items.RemoveAt(0);
+            return TakeRound(weaponState);
+        }
+
+        entry.currentStack--;
+        if (entry.currentStack <= 0) items.RemoveAt(0);
+        else items[0] = entry;
+
+        return ammo;
+    }
 }

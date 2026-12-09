@@ -264,3 +264,33 @@ public class UnloadMagazineAction : IItemAction
             Debug.Log("Магазин разгружен.");
     }
 }
+
+
+public class EjectMagazineAction : IItemAction
+{
+    public string ActionName => "Извлечь магазин";
+
+    public bool CanExecute(ItemInstance item)
+    {
+        if (item == null) return false;
+
+        ItemState state = item.GetItemState();
+        if (state == null || state.data == null) return false;
+
+        WeaponData weapon = state.data as WeaponData;
+        if (weapon == null) return false;
+
+        return state.installedMagazine.data != null;
+    }
+
+    public void Execute(ItemInstance item)
+    {
+        ItemState state = item.GetItemState();
+        if (state == null) return;
+
+        if (MagazineService.EjectInstalled(state))
+            Debug.Log("Магазин извлечён.");
+        else
+            Debug.LogWarning("Некуда положить магазин.");
+    }
+}

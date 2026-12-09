@@ -234,11 +234,20 @@ public class ItemInstance : MonoBehaviour, IPointerClickHandler, IBeginDragHandl
             return true;
         }
 
-        // 2. Зарядка магазина или стак
+        // 2. Зарядка магазина, установка в оружие или стак
         // includeInactive: предмет может лежать в свёрнутой панели контейнера
         ItemInstance targetItem = target.GetComponentInParent<ItemInstance>(true);
+
+        // Дропнули на иконку слота экипировки — цель может быть предмет в слоте
+        if (targetItem == null)
+        {
+            EquipmentSlot slotOnTarget = target.GetComponentInParent<EquipmentSlot>();
+            if (slotOnTarget != null) targetItem = slotOnTarget.GetEquippedInstance();
+        }
+
         if (targetItem != null && targetItem != this)
         {
+            if (TryInstallMagazine(targetItem)) return true;
             if (TryLoadMagazine(targetItem)) return true;
 
             ItemState targetState = targetItem.GetItemState();
@@ -278,6 +287,35 @@ public class ItemInstance : MonoBehaviour, IPointerClickHandler, IBeginDragHandl
         }
 
         return false;
+    }
+
+    // Установка магазина: магазин перетащили на иконку оружия
+    private bool TryInstallMagazine(ItemInstance weaponItem)
+    {
+        ItemState weaponState = weaponItem.GetItemState();
+        ItemState sourceState = itemState;
+        if (weaponState == null || sourceState == null) return false;
+        if (weaponState.data == null || sourceState.data == null) return false;
+
+        WeaponData weapon = weaponState.data as WeaponData;
+        MagazineData magazine = sourceState.data as MagazineData;
+        if (weapon == null || magazine == null) return false;
+
+        if (!MagazineService.CanInstall(weapon, magazine))
+        {
+            Debug.LogWarning("Магазин не подходит к этому оружию.");
+            return false;
+        }
+
+        if (!MagazineService.Install(weaponState, this))
+        {
+            Debug.LogWarning("Не удалось установить магазин (нет места для старого).");
+            return false;
+        }
+
+        ReleaseOwnerSlot();
+        Destroy(gameObject);
+        return true;
     }
 
     // Зарядка магазина: патрон перетащили на иконку магазина

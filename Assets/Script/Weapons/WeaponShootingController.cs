@@ -10,6 +10,7 @@ public class WeaponShootingController : MonoBehaviour
     [SerializeField] private float bulletSpeed = 700f;
 
     private PlayerWeaponController weaponController;
+    private WeaponReloadController reloadController;
     private CharacterEffectAggregator effects;
     private Transform shooterRoot;
 
@@ -18,6 +19,7 @@ public class WeaponShootingController : MonoBehaviour
     private void Awake()
     {
         weaponController = GetComponent<PlayerWeaponController>();
+        reloadController = GetComponent<WeaponReloadController>();
         effects = GetComponent<CharacterEffectAggregator>();
         shooterRoot = transform;
     }
@@ -31,6 +33,13 @@ public class WeaponShootingController : MonoBehaviour
 
         if (cooldown > 0f) return;
         if (weaponController == null || !weaponController.IsInHands) return;
+
+        // Во время перезарядки не стреляем (выстрел прервал бы стадию)
+        if (reloadController != null && reloadController.IsReloading)
+        {
+            cooldown = 0.2f;
+            return;
+        }
 
         ItemInstance weapon = weaponController.CurrentWeapon;
         if (weapon == null) return;
@@ -56,14 +65,41 @@ public class WeaponShootingController : MonoBehaviour
         Camera cam = Camera.main;
         if (cam == null) return;
 
+        ItemState state = weapon.GetItemState();
+
+        // Патрон в патроннике: подаём из магазина, если ствол пуст
+        if (!state.chambered)
+            Chamber(state);
+
+        if (!state.chambered)
+        {
+            Debug.Log("Клик впустую: нет патронов.");
+            return;
+        }
+
+        AmmoData ammo = state.chamberedAmmo;
+        float ammoMultiplier = ammo != null ? ammo.damageMultiplier : 1f;
+        float penetration = ammo != null ? ammo.penetration : 1f;
+
         float accuracy = WeaponEffectAggregator.GetValue(weapon, effects, StatType.Accuracy, data.accuracy);
         Vector3 direction = SpreadDirection(cam.transform.forward, hipSpreadDegrees / Mathf.Max(0.1f, accuracy));
 
-        // Множитель патрона добавится вместе с магазинами (этап 2)
-        float baseDamage = data.damage;
+        float baseDamage = data.damage * ammoMultiplier;
         float damage = WeaponEffectAggregator.GetValue(weapon, effects, StatType.Damage, baseDamage);
 
-        Projectile.Fire(cam.transform.position, direction, bulletSpeed, damage, 1f, shooterRoot);
+        Projectile.Fire(cam.transform.position, direction, bulletSpeed, damage, penetration, shooterRoot);
+
+        // Выстрел сделан; подаём следующий патрон из магазина
+        state.chambered = false;
+        Chamber(state);
+    }
+
+    // Подача патрона из установленного магазина в патронник
+    private static void Chamber(ItemState state)
+    {
+        AmmoData ammo = MagazineService.TakeRound(state);
+        state.chamberedAmmo = ammo;
+        state.chambered = ammo != null;
     }
 
     private void ToggleFireMode()
@@ -74,6 +110,34 @@ public class WeaponShootingController : MonoBehaviour
 
         state.fireMode = state.fireMode == 0 ? 1 : 0;
         Debug.Log("Режим огня: " + (state.fireMode == 0 ? "полуавто" : "авто"));
+    }
+
+    // Временный счётчик патронов (полноценный HUD — на этапе 4)
+    private void OnGUI()
+    {
+        if (weaponController == null || !weaponController.IsInHands) return;
+
+        ItemInstance weapon = weaponController.CurrentWeapon;
+        ItemState state = weapon != null ? weapon.GetItemState() : null;
+        if (state == null) return;
+
+        string text;
+        int rounds = MagazineService.GetInstalledRounds(state);
+        int capacity = MagazineService.GetInstalledCapacity(state);
+        string chamberPart = state.chambered ? " +1" : "";
+
+        if (capacity > 0)
+            text = "Патроны: " + rounds + chamberPart + " / " + capacity;
+        else if (state.chambered)
+            text = "Патроны: 1 (ствол)";
+        else
+            text = "Патроны: -";
+
+        if (reloadController != null && reloadController.IsReloading)
+            text += "   Перезарядка " + (reloadController.Stage == 1 ? "(извлечение)" : "(вставка)")
+                + " " + (reloadController.Progress * 100f).ToString("0") + "%";
+
+        GUI.Label(new Rect(20f, Screen.height - 80f, 500f, 30f), text);
     }
 
     // Направление с коническим разбросом вокруг forward
