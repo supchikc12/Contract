@@ -30,10 +30,20 @@ public class PlayerWeaponController : MonoBehaviour
     private void Awake()
     {
         if (handAnchor == null)
+            handAnchor = FindDeep(transform, "TargetHand");
+    }
+
+    private static Transform FindDeep(Transform root, string name)
+    {
+        if (root.name == name) return root;
+
+        foreach (Transform child in root)
         {
-            Transform gg = transform.Find("GG");
-            if (gg != null) handAnchor = gg.Find("TargetHand");
+            Transform result = FindDeep(child, name);
+            if (result != null) return result;
         }
+
+        return null;
     }
 
     private void Update()

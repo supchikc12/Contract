@@ -572,7 +572,16 @@ Runtime-состояние экземпляра.
 - Показывает подсказку `E — подобрать`; при неудаче — «Нет свободного слота или контейнера».
 - Подсказка создаётся в рантайме на отдельном Canvas (`ScreenSpaceOverlay`, sorting order 100).
 
-### 4.1b `Player/PlayerCamera.cs` (206 строк)
+### 4.1b `Player/PlayerCamera.cs` (240 строк)
+
+Часть Squad-механики: **оружие и голова модели — «цель» (мгновенно), камера — с инерцией**.
+
+- Камера живёт под `Player/CameraRig`, а не под `GG/Head`: позиция каждый `LateUpdate`
+  берётся из `head.position`, а поворот плавно догоняет `head.rotation`
+  (`cameraLagSpeed = 12`; первый кадр — мгновенная установка).
+- `GG/Head` — это прицел (yaw/pitch мыши), иерархия: `TargetHand` теперь под `Head`
+  (оружие следует и по вертикали).
+- Остальное: мышь, `headYawLimit`, доворот тела (`bodyAlignSpeed`), присед, шаговая тряска.
 
 Обзор от первого лица и камера. Не двигает игрока и не трогает инвентарь.
 
@@ -603,17 +612,17 @@ Runtime-состояние экземпляра.
   `PlayerMotor.InputEnabled = !open` и закрывает `WeaponModdingUI` при закрытии.
 - `IsOpen` — единая точка проверки для подбора и бара стамины.
 
-### 4.1d `Player/PlayerWeaponController.cs` (114 строк)
+### 4.1d `Player/PlayerWeaponController.cs` (141 строка)
 
 Берёт оружие в руки из слота экипировки. Клавиша `1` — основное оружие
 (`ItemCategory.Weapon`).
 
 - `ToggleWeapon(category)` — если в руках пусто, берёт модель из слота; иначе убирает.
 - Слот ищется по `AcceptsCategory` среди всех `EquipmentSlot`;
-- в руках — `Instantiate(modelPrefab3D)` под `GG/TargetHand` с `previewLocalPosition`/
+- в руках — `Instantiate(modelPrefab3D)` под `GG/Head/TargetHand` с `previewLocalPosition`/
   `previewLocalEuler` из `EquippableData`; поворот из ассета добавляется к базовому
   повороту префаба (у сгенерированных из FBX предметов он не нулевой);
-  `Rigidbody` и `Collider` убираются;
+  `Rigidbody` и `Collider` убираются; `TargetHand` ищется рекурсивно;
 - в `Update` руки очищаются, если предмет пропал из слота (снят/выброшен);
 - прицел и стрельба пока не реализованы — это заглушка до моделей.
 
@@ -1250,7 +1259,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 - Цвет: красный → зелёный по проценту; серый `[LOCK]`, когда `SprintBlocked`.
 - `GUIStyle` кэшируется по размеру шрифта.
 
-### 4.22 `Player/PlayerProceduralBody.cs` (298 строк)
+### 4.22 `Player/PlayerProceduralBody.cs` (333 строки)
 
 Анимирует готовую модель игрока, которая лежит в сцене: `Player/VisualBody`.
 Скрипт ничего не создаёт и не удаляет — только вращает сохранённые в сцене части.
@@ -1277,6 +1286,9 @@ Editor-only сборщик тестовой площадки: ассеты эф�
   part.rotation * Inverse(partRestWorld) * boneRestWorld`.
 - Соответствие костей: `spine.001` ← `UpperBody`, `thigh.L/R` ← бёдра, `shin.L/R` ← колени,
   `foot.L/R` ← стопы, `upper_arm.L/R` ← плечи, `forearm.L/R` ← локти.
+- Имитация Squad: пока оружие в руках (`PlayerWeaponController.IsInHands`), кость шеи
+  `spine.004` доворачивается к прицелу (`yaw`/`pitch` из `GG/Head`, клампы ±60°)
+  в `ApplyAimHead` — модель смотрит туда же, куда оружие, даже если тело ещё не довернулось.
 - Гибридный режим: `syncRigFromModel = true` и наличие `Animator` на `modelRoot` включают
   ведение рига от модели: `Update` не вращает части, а `LateUpdate` переносит позу костей
   на части рига (`part.rotation = bone.rotation * Inverse(boneRestWorld) * partRestWorld`),
@@ -1428,7 +1440,8 @@ HUD инвентаря, создаётся из `InventoryManager.Awake` на о
 | `Player` | `CharacterController`, `PlayerMotor`, `PlayerCamera`, `PlayerInventoryToggle`, `PlayerPickupController`, `PlayerWeaponController`, `WeaponShootingController`, `PlayerStamina`, `PlayerStaminaBar`, `PlayerProceduralBody`, `PlayerAnimationDriver`, `PlayerHealth`, `BodyPartInspectionUI`, `CharacterEffectAggregator`; runtime: `ConsumableUseController`, `EffectSaveController` |
 | `TEST_Effects` | тестовая площадка: зоны `Zone_Fire_Torso`, `Zone_Fire_Legs`, `Zone_Poison`, `Zone_Cold`, `Zone_Electric`, `Anomaly_Fracture_Legs`, `Trap_Bleeding_Legs`; предметы `Test_Bandage_3D`, `Test_Painkiller_3D`, `Test_Medkit_3D`, `Test_ThermalSuit_3D` |
 | `Player/GG` | `MeshRenderer` (капсула, выключен в сцене), `CapsuleCollider`, дочерние `Head`, `TargetHand`, `TargetBackPack` |
-| `Player/GG/Head` | `MeshRenderer` (сфера, выключен в сцене), `SphereCollider`, `Main Camera`; дочерние `HeadVisual`, `Eye_L/R` |
+| `Player/GG/Head` | прицел (yaw/pitch): `MeshRenderer` (сфера, выключен), `SphereCollider`; дочерние `TargetHand` (оружие в руках), `HeadVisual`, `Eye_L/R`; сам `Main Camera` вынесен в `CameraRig` |
+| `Player/CameraRig` | `Main Camera`; поворот с инерцией догоняет `GG/Head` (`PlayerCamera.ApplyCameraLag`) |
 | `Player/VisualBody` | невидимый риг: `Pelvis`, `UpperBody`, `Hip_L/R` и конечности; `MeshRenderer` примитивов выключен, на 16 частях `BodyPartHealth` + trigger-коллайдеры; процедурную позу задаёт `PlayerProceduralBody` |
 | `Player/VisualBody/PlayerModel` | skinned-модель из `Assets/Models/Player/HumanHighPoly.fbx` (меш `Human_Body`, материалы `Skin`/`Eyes`, `Animator` + `PlayerLocomotion`, клип `Walk`); риг ведётся от костей модели |
 | `Player/Canvas` | `Canvas`, `CanvasScaler` (ScaleWithScreenSize 2560×1440, match height) |
@@ -1495,6 +1508,7 @@ trigger: для осмотра/урона нужен `QueryTriggerInteraction.Co
 | Гибридная анимация | `PlayerAnimationDriver` | параметры `Speed`/`Strafe`/`Crouch`/`Lean`/`Grounded`; готов `Walk`, ждут `Idle`/`Run`/`CrouchIdle`/`CrouchWalk` (in place) |
 | Пуля | `Projectile`, `WeaponShootingController` | скорость 700 м/с, разброс 2°/Accuracy, время жизни 5 с |
 | Перезарядка | `WeaponData` | извлечение 1.2 с, вставка 1.5 с (делятся на ReloadSpeed) |
+| Инерция камеры | `PlayerCamera.cameraLagSpeed` | 12 (догон прицела); голова модели — до ±60° |
 | Бар стамины (1080p) | `PlayerStaminaBar` | 280×20 px, масштаб 0.8…2.5 от высоты экрана |
 
 Размер предмета: `size = (высота, ширина)`. То есть `size.x` — количество строк,

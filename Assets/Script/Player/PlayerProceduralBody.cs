@@ -29,6 +29,8 @@ public class PlayerProceduralBody : MonoBehaviour
     [SerializeField] private Transform modelRoot;   // Корень низкополигональной модели
     [SerializeField] private bool driveModelBones = true;
     [SerializeField] private bool syncRigFromModel = true; // Риг ведётся от костей модели
+    [SerializeField] private PlayerCamera playerCamera;
+    [SerializeField] private PlayerWeaponController weaponController;
 
     [Header("Анимация")]
     [SerializeField] private float walkSwing = 24f;       // Амплитуда шага на ходьбе, градусы
@@ -69,6 +71,7 @@ public class PlayerProceduralBody : MonoBehaviour
     private readonly List<BoneBind> modelBinds = new List<BoneBind>();
 
     private Animator modelAnimator;
+    private Transform aimNeck;
 
     private void Awake()
     {
@@ -86,6 +89,10 @@ public class PlayerProceduralBody : MonoBehaviour
         // Гибридный режим включается только при наличии Animator на модели
         modelAnimator = modelRoot != null ? modelRoot.GetComponentInChildren<Animator>(true) : null;
         syncRigFromModel = syncRigFromModel && modelAnimator != null;
+
+        if (playerCamera == null) playerCamera = GetComponent<PlayerCamera>();
+        if (weaponController == null) weaponController = GetComponent<PlayerWeaponController>();
+        aimNeck = modelRoot != null ? FindDeep(modelRoot, "spine.004") : null;
 
         standHeight = motor != null ? motor.StandHeight : 0f;
         if (standHeight <= 0.01f && controller != null) standHeight = controller.height;
@@ -188,6 +195,34 @@ public class PlayerProceduralBody : MonoBehaviour
 
     // Синхронизация модели и рига: ведущий определяется режимом
     private void LateUpdate()
+    {
+        SyncPose();
+        ApplyAimHead();
+    }
+
+    // Голова модели смотрит туда же, куда оружие (пока оно в руках),
+    // даже если тело ещё не довернулось.
+    private void ApplyAimHead()
+    {
+        if (aimNeck == null || playerCamera == null || weaponController == null) return;
+        if (!weaponController.IsInHands) return;
+
+        Transform aim = playerCamera.Head;
+        if (aim == null) return;
+
+        Vector3 euler = aim.localEulerAngles;
+        float yaw = Mathf.Clamp(Mathf.DeltaAngle(0f, euler.y), -60f, 60f);
+        float pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, euler.x), -60f, 60f);
+
+        if (Mathf.Abs(yaw) < 0.01f && Mathf.Abs(pitch) < 0.01f) return;
+
+        Quaternion offset = Quaternion.AngleAxis(yaw, Vector3.up)
+            * Quaternion.AngleAxis(pitch, Vector3.right);
+
+        aimNeck.rotation = offset * aimNeck.rotation;
+    }
+
+    private void SyncPose()
     {
         if (syncRigFromModel)
         {

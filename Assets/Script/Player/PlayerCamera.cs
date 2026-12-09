@@ -21,6 +21,10 @@ public class PlayerCamera : MonoBehaviour
     [Header("Доворот тела")]
     [SerializeField] private float bodyAlignSpeed = 240f; // градусов/сек; 0 = выключить
 
+    [Header("Инерция камеры")]
+    [Tooltip("Скорость догона камеры за прицелом; больше — жёстче")]
+    [SerializeField] private float cameraLagSpeed = 12f;
+
     [Header("Шаговая тряска")]
     [SerializeField] private float bobFrequency = 12f;
     [SerializeField] private float bobAmount = 0.045f;
@@ -44,6 +48,9 @@ public class PlayerCamera : MonoBehaviour
     private Vector3 bobOffset;
     private float impact;
     private bool baseCaptured;
+
+    private Transform cameraTransform;
+    private bool cameraReady;
 
     public Transform Head => head;
 
@@ -76,11 +83,16 @@ public class PlayerCamera : MonoBehaviour
 
         if (head == null)
         {
-            Camera cam = GetComponentInChildren<Camera>(true);
-            if (cam != null && cam.transform.parent != null)
-                head = cam.transform.parent;
+            Transform gg = transform.Find("GG");
+            if (gg != null) head = gg.Find("Head");
         }
         if (head == null) head = transform;
+
+        if (cameraTransform == null)
+        {
+            Camera cam = GetComponentInChildren<Camera>(true);
+            if (cam != null) cameraTransform = cam.transform;
+        }
 
         CaptureBase();
     }
@@ -112,6 +124,29 @@ public class PlayerCamera : MonoBehaviour
         AlignBodyToView();
         UpdateCameraHeight();
         UpdateCameraBob();
+        ApplyCameraLag();
+    }
+
+    // Камера догоняет прицел с инерцией: оружие и голова модели
+    // поворачиваются сразу, а кадр — плавно. Камера живёт под отдельным
+    // ригом (не под Head), поэтому её поворот задаётся только здесь.
+    private void ApplyCameraLag()
+    {
+        if (cameraTransform == null || head == null) return;
+
+        cameraTransform.position = head.position;
+
+        Quaternion target = head.rotation;
+
+        if (!cameraReady)
+        {
+            cameraTransform.rotation = target;
+            cameraReady = true;
+            return;
+        }
+
+        float t = 1f - Mathf.Exp(-cameraLagSpeed * Time.deltaTime);
+        cameraTransform.rotation = Quaternion.Slerp(cameraTransform.rotation, target, t);
     }
 
     private void CameraLook()

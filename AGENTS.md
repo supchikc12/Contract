@@ -104,8 +104,10 @@ Assets/
 - Кости рига модели: `spine`, `spine.001…006` (шея/голова), `thigh.L/R`, `shin.L/R`,
   `foot.L/R`, `upper_arm.L/R`, `forearm.L/R`, `hand.L/R` + пальцы, лицевой риг `face`.
   Синк рига использует `spine.001`, `thigh.*`, `shin.*`, `foot.*`, `upper_arm.*`, `forearm.*`.
-- `GG/Head/Main Camera` — камера от первого лица
-- `GG/TargetHand`, `GG/TargetBackPack` — точки крепления оружия и рюкзака
+- `GG/Head` — прицел от первого лица (yaw/pitch мыши); `TargetHand` теперь под `Head`
+- `CameraRig` — под `Player`; в нём `Main Camera`: поворот камеры с инерцией догоняет
+  `GG/Head` (`cameraLagSpeed`), позиция — из `Head`
+- `GG/TargetBackPack` — точка крепления рюкзака (`TargetHand` теперь под `GG/Head`)
 - `MainTerrain`, `NavMesh`, `Directional Light`, `EventSystem`
 - `TEST_WeaponTargets` — мишени для стрельбы: корень с `PlayerHealth`, зоны
   `Head`/`Torso`/`Leg_L/R` с `BodyPartHealth`; сборка —
@@ -205,6 +207,9 @@ Assets/
 - Если свободного слота и контейнера нет, подбор не происходит: предмет остаётся в мире,
   игрок видит сообщение «Нет свободного слота или контейнера».
 - Общего «главного» инвентаря-сетки больше нет: хранение только в слотах и контейнерах.
+- Squad-механика прицела: оружие и голова модели (кость `spine.004`) поворачиваются
+  к прицелу сразу, камера — с инерцией (`PlayerCamera.ApplyCameraLag`). Голова модели
+  доворачивается только когда оружие в руках.
 - Модель АК-47 подключена: `Models/Items/Weapons/AK-47/AK-47.fbx` (6576 трис,
   материалы `M_AK_Metal`/`M_AK_Polymer`), сгенерированный 3D-префаб используется
   и как мировой предмет, и в руках. Пустышки `Muzzle`/`MagazineSocket`/`AimPoint`
