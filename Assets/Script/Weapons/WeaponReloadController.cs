@@ -38,6 +38,8 @@ public class WeaponReloadController : MonoBehaviour
     {
         if (weaponController == null || !weaponController.IsInHands)
         {
+            if (stage == 0 && Input.GetKeyDown(reloadKey))
+                Debug.Log("Перезарядка: оружие не в руках (нажми 1).");
             Cancel();
             return;
         }
@@ -47,6 +49,8 @@ public class WeaponReloadController : MonoBehaviour
         WeaponData data = state != null ? state.data as WeaponData : null;
         if (weapon == null || data == null)
         {
+            if (stage == 0 && Input.GetKeyDown(reloadKey))
+                Debug.Log("Перезарядка: оружие не найдено.");
             Cancel();
             return;
         }
@@ -58,9 +62,10 @@ public class WeaponReloadController : MonoBehaviour
             return;
         }
 
-        // Прерывания: спринт или выстрел.
-        // Стадия 1 отменяется целиком, стадия 2 начинается заново.
-        if (IsSprinting() || Input.GetMouseButtonDown(0))
+        // Прерывание выстрелом: стадия 1 отменяется целиком,
+        // стадия 2 начинается заново. Спринт на время перезарядки
+        // блокируется, чтобы R работал и во время бега.
+        if (Input.GetMouseButtonDown(0))
         {
             if (stage == 1) Cancel();
             else { stageTime = 0f; }
@@ -107,6 +112,7 @@ public class WeaponReloadController : MonoBehaviour
 
         stage = 1;
         stageTime = 0f;
+        if (motor != null) motor.SprintBlocked = true;
         Debug.Log("Перезарядка: извлечение магазина...");
     }
 
@@ -154,14 +160,15 @@ public class WeaponReloadController : MonoBehaviour
         return Mathf.Max(0.05f, baseTime / Mathf.Max(0.1f, reload));
     }
 
-    private bool IsSprinting()
-    {
-        return motor != null && motor.IsSprinting;
-    }
-
     private void Cancel()
     {
+        if (motor != null) motor.SprintBlocked = false;
         stage = 0;
         stageTime = 0f;
+    }
+
+    private void OnDisable()
+    {
+        Cancel();
     }
 }

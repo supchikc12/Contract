@@ -58,6 +58,9 @@ public class PlayerMotor : MonoBehaviour
     // Ввод отключается, пока открыт инвентарь или другое окно.
     public bool InputEnabled { get; set; } = true;
 
+    // Блокировка спринта на время перезарядки (ставит WeaponReloadController).
+    public bool SprintBlocked { get; set; }
+
     private float externalSpeedMultiplier = 1f;
 
     // Внешний множитель скорости (например, прицеливание)
@@ -128,7 +131,8 @@ public class PlayerMotor : MonoBehaviour
             isCrouching = Input.GetKey(KeyCode.LeftControl);
 
         bool moving = moveInput.sqrMagnitude > 0.01f;
-        bool sprintHeld = InputEnabled && Input.GetKey(KeyCode.LeftShift) && !isCrouching;
+        bool sprintHeld = InputEnabled && Input.GetKey(KeyCode.LeftShift)
+            && !isCrouching && !SprintBlocked;
 
         isSprinting = staminaComponent != null && staminaComponent.EvaluateSprint(sprintHeld, moving);
 
