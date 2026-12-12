@@ -16,7 +16,7 @@ MonoBehaviour:
   itemName: 7.62x39
   prefabName: Ammo_762x39
   description: 
-  icon: {fileID: 21300000, guid: eff29686fc95c0a47a063891e6b8dd9c, type: 3}
+  icon: {fileID: 21300000, guid: 917f94bdf69340447bf24f33f00ebdf7, type: 3}
   category: 4096
   size: {x: 1, y: 1}
   weight: 0.02
