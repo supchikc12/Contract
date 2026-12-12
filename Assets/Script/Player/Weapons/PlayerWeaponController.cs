@@ -37,6 +37,11 @@ public class PlayerWeaponController : MonoBehaviour
     private float kick;
     private bool followReady;
 
+    // Собственное (сглаженное) положение оружия в мире.
+    // Нельзя сглаживать от transform: родитель (TargetHand) уже повернул модель.
+    private Vector3 weaponWorldPosition;
+    private Quaternion weaponWorldRotation = Quaternion.identity;
+
     public bool IsAiming => aiming;
 
     public bool IsInHands => handModel != null;
@@ -190,19 +195,23 @@ public class PlayerWeaponController : MonoBehaviour
 
         if (!followReady)
         {
-            handModel.transform.SetPositionAndRotation(targetWorldPosition, targetWorldRotation);
+            weaponWorldPosition = targetWorldPosition;
+            weaponWorldRotation = targetWorldRotation;
             followReady = true;
-            return;
+        }
+        else
+        {
+            float speedFactor = Mathf.Lerp(1f, aimFollowBoost, aimBlend);
+            float posT = 1f - Mathf.Exp(-followPositionSpeed * speedFactor * Time.deltaTime);
+            float rotT = 1f - Mathf.Exp(-followRotationSpeed * speedFactor * Time.deltaTime);
+
+            weaponWorldPosition = Vector3.Lerp(weaponWorldPosition, targetWorldPosition, posT);
+            weaponWorldRotation = Quaternion.Slerp(weaponWorldRotation, targetWorldRotation, rotT);
         }
 
-        float speedFactor = Mathf.Lerp(1f, aimFollowBoost, aimBlend);
-        float posT = 1f - Mathf.Exp(-followPositionSpeed * speedFactor * Time.deltaTime);
-        float rotT = 1f - Mathf.Exp(-followRotationSpeed * speedFactor * Time.deltaTime);
-
-        handModel.transform.position = Vector3.Lerp(
-            handModel.transform.position, targetWorldPosition, posT);
-        handModel.transform.rotation = Quaternion.Slerp(
-            handModel.transform.rotation, targetWorldRotation, rotT);
+        // Записываем сглаженное состояние в мир — перекрывает мгновенный
+        // поворот родителя и даёт инерцию оружия
+        handModel.transform.SetPositionAndRotation(weaponWorldPosition, weaponWorldRotation);
     }
 
     private bool IsItemInSlot(EquipmentSlot slot, string uniqueId)
