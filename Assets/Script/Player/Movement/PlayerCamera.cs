@@ -25,6 +25,14 @@ public class PlayerCamera : MonoBehaviour
     [Tooltip("Скорость догона камеры за прицелом; больше — жёстче")]
     [SerializeField] private float cameraLagSpeed = 12f;
 
+    [Header("Прицеливание (ADS)")]
+    [SerializeField] private float adsFieldOfView = 45f;
+    [SerializeField] private float adsFovSpeed = 8f;
+
+    [Header("Отдача")]
+    [Tooltip("Скорость возврата камеры после отдачи")]
+    [SerializeField] private float recoilRecovery = 8f;
+
     [Header("Шаговая тряска")]
     [SerializeField] private float bobFrequency = 12f;
     [SerializeField] private float bobAmount = 0.045f;
@@ -50,7 +58,12 @@ public class PlayerCamera : MonoBehaviour
     private bool baseCaptured;
 
     private Transform cameraTransform;
+    private Camera cameraComponent;
     private bool cameraReady;
+    private float defaultFieldOfView;
+    private bool aiming;
+    private float recoilPitch;
+    private float recoilYaw;
 
     public Transform Head => head;
 
@@ -91,8 +104,15 @@ public class PlayerCamera : MonoBehaviour
         if (cameraTransform == null)
         {
             Camera cam = GetComponentInChildren<Camera>(true);
-            if (cam != null) cameraTransform = cam.transform;
+            if (cam != null)
+            {
+                cameraTransform = cam.transform;
+                cameraComponent = cam;
+            }
         }
+
+        if (cameraComponent != null && defaultFieldOfView <= 0.01f)
+            defaultFieldOfView = cameraComponent.fieldOfView;
 
         CaptureBase();
     }
@@ -110,10 +130,27 @@ public class PlayerCamera : MonoBehaviour
     {
         EnsureReferences();
 
+        // Затухание отдачи
+        recoilPitch = Mathf.Lerp(recoilPitch, 0f, recoilRecovery * Time.deltaTime);
+        recoilYaw = Mathf.Lerp(recoilYaw, 0f, recoilRecovery * Time.deltaTime);
+
         // Пока открыт инвентарь, мышь не крутит камеру.
         if (motor != null && !motor.InputEnabled) return;
 
         CameraLook();
+    }
+
+    // Переключение прицеливания (зум камеры)
+    public void SetAiming(bool value)
+    {
+        aiming = value;
+    }
+
+    // Добавляет отдачу: pitchKick — вверх, yawKick — вбок
+    public void AddRecoil(float pitchKick, float yawKick)
+    {
+        recoilPitch = Mathf.Clamp(recoilPitch - pitchKick, -25f, 25f);
+        recoilYaw = Mathf.Clamp(recoilYaw + yawKick, -25f, 25f);
     }
 
     private void LateUpdate()
@@ -125,6 +162,19 @@ public class PlayerCamera : MonoBehaviour
         UpdateCameraHeight();
         UpdateCameraBob();
         ApplyCameraLag();
+        UpdateFieldOfView();
+    }
+
+    private void UpdateFieldOfView()
+    {
+        if (cameraComponent == null) return;
+
+        if (defaultFieldOfView <= 0.01f)
+            defaultFieldOfView = cameraComponent.fieldOfView;
+
+        float target = aiming ? adsFieldOfView : defaultFieldOfView;
+        cameraComponent.fieldOfView = Mathf.Lerp(
+            cameraComponent.fieldOfView, target, adsFovSpeed * Time.deltaTime);
     }
 
     // Камера догоняет прицел с инерцией: оружие и голова модели
@@ -174,7 +224,7 @@ public class PlayerCamera : MonoBehaviour
         rotation.y -= mouseY;
         rotation.y = Mathf.Clamp(rotation.y, -yRotationLimit, yRotationLimit);
 
-        head.localRotation = Quaternion.Euler(rotation.y, rotation.x, 0f);
+        head.localRotation = Quaternion.Euler(rotation.y + recoilPitch, rotation.x + recoilYaw, 0f);
     }
 
     private void AlignBodyToView()
@@ -188,7 +238,7 @@ public class PlayerCamera : MonoBehaviour
 
         body.Rotate(0f, step, 0f);
         rotation.x -= step;
-        head.localRotation = Quaternion.Euler(rotation.y, rotation.x, 0f);
+        head.localRotation = Quaternion.Euler(rotation.y + recoilPitch, rotation.x + recoilYaw, 0f);
     }
 
     private void UpdateCameraHeight()

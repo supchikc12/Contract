@@ -9,24 +9,38 @@ public class WeaponShootingController : MonoBehaviour
     [SerializeField] private float hipSpreadDegrees = 2f;  // Базовая дуга разброса
     [SerializeField] private float bulletSpeed = 700f;
 
+    [Header("Отдача")]
+    [SerializeField] private float recoilPitch = 0.8f;     // Базовый подброс камеры, градусы
+    [SerializeField] private float recoilYaw = 0.35f;      // Боковой разброс отдачи
+    [SerializeField] private float adsSpreadFactor = 0.3f; // Разброс в ADS
+    [SerializeField] private float adsRecoilFactor = 0.6f; // Отдача в ADS
+    [SerializeField] private float adsMoveSlow = 0.5f;     // Замедление ходьбы в ADS
+
     private PlayerWeaponController weaponController;
     private WeaponReloadController reloadController;
     private CharacterEffectAggregator effects;
+    private PlayerCamera playerCamera;
+    private PlayerMotor motor;
     private Transform shooterRoot;
 
     private float cooldown;
+    private bool aiming;
 
     private void Awake()
     {
         weaponController = GetComponent<PlayerWeaponController>();
         reloadController = GetComponent<WeaponReloadController>();
         effects = GetComponent<CharacterEffectAggregator>();
+        playerCamera = GetComponent<PlayerCamera>();
+        motor = GetComponent<PlayerMotor>();
         shooterRoot = transform;
     }
 
     private void Update()
     {
         cooldown -= Time.deltaTime;
+
+        UpdateAiming();
 
         if (Input.GetKeyDown(KeyCode.B) && weaponController != null && weaponController.IsInHands)
             ToggleFireMode();
@@ -60,12 +74,35 @@ public class WeaponShootingController : MonoBehaviour
         cooldown = 60f / Mathf.Max(1f, fireRate);
     }
 
+    // Прицеливание: ПКМ удерживается, оружие в руках и не идёт перезарядка
+    private void UpdateAiming()
+    {
+        bool canAim = weaponController != null && weaponController.IsInHands
+            && (reloadController == null || !reloadController.IsReloading);
+
+        bool wantAim = canAim && Input.GetMouseButton(1);
+        if (wantAim == aiming) return;
+
+        aiming = wantAim;
+
+        if (weaponController != null) weaponController.SetAiming(aiming);
+        if (playerCamera != null) playerCamera.SetAiming(aiming);
+        if (motor != null) motor.SetExternalSpeedMultiplier(aiming ? adsMoveSlow : 1f);
+    }
+
     private void Shoot(ItemInstance weapon, WeaponData data)
     {
         Camera cam = Camera.main;
         if (cam == null) return;
 
         ItemState state = weapon.GetItemState();
+
+        // Нулевая прочность — оружие заклинило
+        if (state.currentDurability <= 0f)
+        {
+            Debug.Log("Оружие заклинило: нулевая прочность.");
+            return;
+        }
 
         // Патрон в патроннике: подаём из магазина, если ствол пуст
         if (!state.chambered)
@@ -82,12 +119,29 @@ public class WeaponShootingController : MonoBehaviour
         float penetration = ammo != null ? ammo.penetration : 1f;
 
         float accuracy = WeaponEffectAggregator.GetValue(weapon, effects, StatType.Accuracy, data.accuracy);
-        Vector3 direction = SpreadDirection(cam.transform.forward, hipSpreadDegrees / Mathf.Max(0.1f, accuracy));
+        float spread = hipSpreadDegrees / Mathf.Max(0.1f, accuracy);
+        if (aiming) spread *= adsSpreadFactor;
+        Vector3 direction = SpreadDirection(cam.transform.forward, spread);
 
         float baseDamage = data.damage * ammoMultiplier;
         float damage = WeaponEffectAggregator.GetValue(weapon, effects, StatType.Damage, baseDamage);
 
         Projectile.Fire(cam.transform.position, direction, bulletSpeed, damage, penetration, shooterRoot);
+
+        // Отдача: камера + визуальный подброс оружия
+        float recoil = WeaponEffectAggregator.GetValue(weapon, effects, StatType.Recoil, data.recoil);
+        float factor = aiming ? adsRecoilFactor : 1f;
+
+        if (playerCamera != null)
+            playerCamera.AddRecoil(
+                recoilPitch * recoil * factor,
+                Random.Range(-recoilYaw, recoilYaw) * recoil * factor);
+
+        if (weaponController != null)
+            weaponController.AddKick(Mathf.Clamp(recoil * factor, 0.2f, 1.5f));
+
+        // Расход прочности
+        state.currentDurability = Mathf.Max(0f, state.currentDurability - data.durabilityCostPerShot);
 
         // Выстрел сделан; подаём следующий патрон из магазина
         state.chambered = false;
@@ -137,7 +191,12 @@ public class WeaponShootingController : MonoBehaviour
             text += "   Перезарядка " + (reloadController.Stage == 1 ? "(извлечение)" : "(вставка)")
                 + " " + (reloadController.Progress * 100f).ToString("0") + "%";
 
-        GUI.Label(new Rect(20f, Screen.height - 80f, 500f, 30f), text);
+        if (aiming) text += "   [ADS]";
+
+        text += "   Прочность: " + state.currentDurability.ToString("0.#");
+        if (state.currentDurability <= 0f) text += " (ЗАКЛИНИЛО)";
+
+        GUI.Label(new Rect(20f, Screen.height - 80f, 700f, 30f), text);
     }
 
     // Направление с коническим разбросом вокруг forward

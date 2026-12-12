@@ -11,12 +11,42 @@ public class PlayerWeaponController : MonoBehaviour
     [SerializeField] private KeyCode primaryKey = KeyCode.Alpha1;
     [SerializeField] private ItemCategory weaponCategory = ItemCategory.Weapon;
 
+    [Header("Прицеливание и отдача")]
+    [SerializeField] private float aimSpeed = 10f;      // Скорость перехода в ADS
+    [SerializeField] private float kickRecovery = 9f;   // Затухание отдачи оружия
+    [SerializeField] private float kickBack = 0.05f;    // Смещение назад за 1 ед. отдачи
+    [SerializeField] private float kickPitch = 4f;      // Подброс ствола за 1 ед. отдачи
+
     private EquipmentSlot currentSlot;
     private GameObject handModel;
     private string handItemId;
 
+    private Vector3 previewLocalPosition;
+    private Vector3 previewLocalEuler;
+    private Vector3 adsLocalPosition;
+    private Vector3 adsLocalEuler;
+    private Quaternion baseRotation = Quaternion.identity;
+
+    private bool aiming;
+    private float aimBlend;
+    private float kick;
+
+    public bool IsAiming => aiming;
+
     public bool IsInHands => handModel != null;
     public Transform HandModel => handModel != null ? handModel.transform : null;
+
+    // Переключение прицеливания (ADS)
+    public void SetAiming(bool value)
+    {
+        aiming = value;
+    }
+
+    // Добавляет визуальную отдачу (1 = базовый выстрел)
+    public void AddKick(float strength)
+    {
+        kick = Mathf.Clamp01(kick + Mathf.Max(0.1f, strength));
+    }
 
     public ItemInstance CurrentWeapon
     {
@@ -103,11 +133,20 @@ public class PlayerWeaponController : MonoBehaviour
         // Поворот из ассета добавляется к базовому повороту префаба
         // (у сгенерированных из FBX предметов он не нулевой).
         EquippableData equip = data.data as EquippableData;
-        Quaternion baseRotation = model.transform.localRotation;
-        Vector3 previewEuler = equip != null ? equip.previewLocalEuler : Vector3.zero;
+        WeaponData weaponData = data.data as WeaponData;
 
-        model.transform.localPosition = equip != null ? equip.previewLocalPosition : Vector3.zero;
-        model.transform.localRotation = baseRotation * Quaternion.Euler(previewEuler);
+        baseRotation = model.transform.localRotation;
+        previewLocalPosition = equip != null ? equip.previewLocalPosition : Vector3.zero;
+        previewLocalEuler = equip != null ? equip.previewLocalEuler : Vector3.zero;
+        adsLocalPosition = weaponData != null ? weaponData.adsLocalPosition : previewLocalPosition;
+        adsLocalEuler = weaponData != null ? weaponData.adsLocalEuler : previewLocalEuler;
+
+        aiming = false;
+        aimBlend = 0f;
+        kick = 0f;
+
+        model.transform.localPosition = previewLocalPosition;
+        model.transform.localRotation = baseRotation * Quaternion.Euler(previewLocalEuler);
 
         // В руках предмет не должен падать и сталкиваться с миром
         Rigidbody body = model.GetComponent<Rigidbody>();
@@ -120,6 +159,24 @@ public class PlayerWeaponController : MonoBehaviour
         handItemId = data.uniqueId;
         handModel = model;
         Debug.Log("В руках: " + data.data.itemName);
+    }
+
+    private void LateUpdate()
+    {
+        if (handModel == null) return;
+
+        aimBlend = Mathf.MoveTowards(aimBlend, aiming ? 1f : 0f, aimSpeed * Time.deltaTime);
+        kick = Mathf.MoveTowards(kick, 0f, kickRecovery * Time.deltaTime);
+
+        Vector3 position = Vector3.Lerp(previewLocalPosition, adsLocalPosition, aimBlend);
+        Vector3 euler = Vector3.Lerp(previewLocalEuler, adsLocalEuler, aimBlend);
+
+        // Отдачу показываем смещением назад и подбросом ствола
+        position += Vector3.back * (kickBack * kick);
+        euler += new Vector3(-kickPitch * kick, 0f, 0f);
+
+        handModel.transform.localPosition = position;
+        handModel.transform.localRotation = baseRotation * Quaternion.Euler(euler);
     }
 
     private bool IsItemInSlot(EquipmentSlot slot, string uniqueId)
@@ -137,5 +194,8 @@ public class PlayerWeaponController : MonoBehaviour
         handModel = null;
         handItemId = null;
         currentSlot = null;
+        aiming = false;
+        aimBlend = 0f;
+        kick = 0f;
     }
 }

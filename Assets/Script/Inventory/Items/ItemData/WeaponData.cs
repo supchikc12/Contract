@@ -19,6 +19,16 @@ public class WeaponData : EquippableData
     [Tooltip("Время вставки магазина, секунды")]
     public float insertTime = 1.5f;
 
+    [Header("Прицеливание")]
+    [Tooltip("Позиция оружия в руках при прицеливании")]
+    public Vector3 adsLocalPosition;
+    [Tooltip("Поворот оружия в руках при прицеливании")]
+    public Vector3 adsLocalEuler;
+
+    [Header("Прочность")]
+    [Tooltip("Расход прочности за выстрел")]
+    public float durabilityCostPerShot = 0.05f;
+
     [Header("Модификации")]
     public List<WeaponModSlotType> allowedModSlots = new List<WeaponModSlotType>();
 }

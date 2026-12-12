@@ -198,7 +198,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | Класс | Дополнительные поля |
 |---|---|
 | `EquippableData` | `equipmentSlot`, `previewLocalPosition`, `previewLocalEuler` |
-| `WeaponData` | `weaponClass`, `damage`, `fireRate`, `caliber`, `recoil`, `accuracy`, `ejectTime`, `insertTime`, `allowedModSlots` |
+| `WeaponData` | `weaponClass`, `damage`, `fireRate`, `caliber`, `recoil`, `accuracy`, `ejectTime`, `insertTime`, `adsLocalPosition`, `adsLocalEuler`, `durabilityCostPerShot`, `allowedModSlots` |
 | `ArmorData` | `armorSlot`, `armorClass`, `damageReduction` |
 | `ClothingData` | `clothingSlot`, `insulation` |
 | `ContainerData` | `grid` (`ContainerGridData`) |
@@ -535,7 +535,7 @@ Runtime-состояние экземпляра.
 | `Effects/Core/StatModifier.cs` | `StatModifier`, `Mode` | 4.27 |
 | `Effects/Core/EffectDefinition.cs` | `EffectDefinition`, `StackPolicy` | 4.27 |
 
-### 4.1 `Player/Movement/PlayerMotor.cs` (180 строк)
+### 4.1 `Player/Movement/PlayerMotor.cs` (190 строк)
 
 Движение игрока: WASD, бег, присед, прыжок, гравитация и единственный `CharacterController.Move`.
 Не читает мышь, не управляет камерой и инвентарём. Итоговая скорость проходит через
@@ -549,6 +549,7 @@ Runtime-состояние экземпляра.
 
 Свойства: `Controller`, `StandHeight`, `CurrentHeight`, `CrouchTransitionSpeed`, `IsCrouching`,
 `IsSprinting`, `IsMoving`, `IsGrounded`, `MoveInput`, `InputEnabled`.
+`SetExternalSpeedMultiplier(float)` — внешний множитель скорости (ADS: 0.5).
 События: `Jumped`, `Landed(float strength)` — для камеры.
 
 | Метод | Назначение |
@@ -572,7 +573,7 @@ Runtime-состояние экземпляра.
 - Показывает подсказку `E — подобрать`; при неудаче — «Нет свободного слота или контейнера».
 - Подсказка создаётся в рантайме на отдельном Canvas (`ScreenSpaceOverlay`, sorting order 100).
 
-### 4.1b `Player/Movement/PlayerCamera.cs` (240 строк)
+### 4.1b `Player/Movement/PlayerCamera.cs` (290 строк)
 
 Часть Squad-механики: **оружие и голова модели — «цель» (мгновенно), камера — с инерцией**.
 
@@ -582,6 +583,9 @@ Runtime-состояние экземпляра.
 - `GG/Head` — это прицел (yaw/pitch мыши), иерархия: `TargetHand` теперь под `Head`
   (оружие следует и по вертикали).
 - Остальное: мышь, `headYawLimit`, доворот тела (`bodyAlignSpeed`), присед, шаговая тряска.
+- **ADS**: `SetAiming(true)` плавно меняет FOV камеры на `adsFieldOfView = 45` (скорость `adsFovSpeed = 8`).
+- **Отдача**: `AddRecoil(pitch, yaw)` добавляет смещение к прицелу (`recoilPitch/recoilYaw`),
+  затухает со скоростью `recoilRecovery = 8`; клампы ±25°.
 
 Обзор от первого лица и камера. Не двигает игрока и не трогает инвентарь.
 
@@ -612,7 +616,7 @@ Runtime-состояние экземпляра.
   `PlayerMotor.InputEnabled = !open` и закрывает `WeaponModdingUI` при закрытии.
 - `IsOpen` — единая точка проверки для подбора и бара стамины.
 
-### 4.1d `Player/Weapons/PlayerWeaponController.cs` (141 строка)
+### 4.1d `Player/Weapons/PlayerWeaponController.cs` (201 строка)
 
 Берёт оружие в руки из слота экипировки. Клавиша `1` — основное оружие
 (`ItemCategory.Weapon`).
@@ -623,10 +627,14 @@ Runtime-состояние экземпляра.
   `previewLocalEuler` из `EquippableData`; поворот из ассета добавляется к базовому
   повороту префаба (у сгенерированных из FBX предметов он не нулевой);
   `Rigidbody` и `Collider` убираются; `TargetHand` ищется рекурсивно;
+- **ADS**: `SetAiming(true)` плавно (`aimSpeed`) переводит модель из `preview`-позиции
+  в `WeaponData.adsLocalPosition/adsLocalEuler`;
+- **отдача оружия**: `AddKick(strength)` — модель смещается назад (`kickBack`) и
+  подбрасывается (`kickPitch`), затухает в `LateUpdate` (`kickRecovery`);
 - в `Update` руки очищаются, если предмет пропал из слота (снят/выброшен);
 - прицел и стрельба пока не реализованы — это заглушка до моделей.
 
-### 4.1e `Weapons/WeaponShootingController.cs` (88 строк)
+### 4.1e `Weapons/WeaponShootingController.cs` (211 строк)
 
 Стрельба из оружия в руках (этап 1; патроны и перезарядка — следующие этапы).
 
@@ -639,7 +647,14 @@ Runtime-состояние экземпляра.
 - Патроны: если патронник пуст — `MagazineService.TakeRound` подаёт патрон из установленного
   магазина; магазин пуст — клик впустую. Урон = `damage × AmmoData.damageMultiplier × эффекты`,
   пробитие — `AmmoData.penetration`.
-- Временный `OnGUI`-счётчик «патроны +1 / ёмкость» и прогресс перезарядки (полный HUD — этап 4).
+- Временный `OnGUI`-счётчик «патроны +1 / ёмкость», прогресс перезарядки, ADS и прочность
+  (полный HUD — этап 4).
+- **ADS** (ПКМ): зум камеры, `adsSpreadFactor = 0.3`, `adsRecoilFactor = 0.6`,
+  скорость ходьбы `adsMoveSlow = 0.5`; заблокировано во время перезарядки.
+- **Отдача**: `recoilPitch = 0.8°`, `recoilYaw = 0.35°` × `WeaponData.recoil` × эффекты
+  (`StatType.Recoil`); камера `AddRecoil` + `PlayerWeaponController.AddKick`.
+- **Прочность**: за выстрел `WeaponData.durabilityCostPerShot`; при `currentDurability <= 0`
+  оружие заклинивает (стрельба блокируется до ремонта).
 
 ### 4.1f `Weapons/Projectile.cs` (105 строк)
 
@@ -1510,6 +1525,9 @@ trigger: для осмотра/урона нужен `QueryTriggerInteraction.Co
 | Гибридная анимация | `PlayerAnimationDriver` | параметры `Speed`/`Strafe`/`Crouch`/`Lean`/`Grounded`; готов `Walk`, ждут `Idle`/`Run`/`CrouchIdle`/`CrouchWalk` (in place) |
 | Пуля | `Projectile`, `WeaponShootingController` | скорость 700 м/с, разброс 2°/Accuracy, время жизни 5 с |
 | Перезарядка | `WeaponData` | извлечение 1.2 с, вставка 1.5 с (делятся на ReloadSpeed) |
+| ADS | `WeaponShootingController`, `PlayerCamera` | FOV 60→45, скорость ×0.5, разброс ×0.3, отдача ×0.6 |
+| Отдача | `WeaponShootingController` | 0.8° вверх + 0.35° вбок × recoil × эффекты |
+| Прочность АК | `WeaponData` | 100 максимум, −0.1 за выстрел, при 0 — клин |
 | Инерция камеры | `PlayerCamera.cameraLagSpeed` | 12 (догон прицела); голова модели — до ±60° |
 | Мин. коллайдер предмета | `ItemPrefabFactory.Create3D` | 5 см по каждой оси (подбор мелких предметов) |
 | Бар стамины (1080p) | `PlayerStaminaBar` | 280×20 px, масштаб 0.8…2.5 от высоты экрана |

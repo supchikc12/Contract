@@ -58,6 +58,14 @@ public class PlayerMotor : MonoBehaviour
     // Ввод отключается, пока открыт инвентарь или другое окно.
     public bool InputEnabled { get; set; } = true;
 
+    private float externalSpeedMultiplier = 1f;
+
+    // Внешний множитель скорости (например, прицеливание)
+    public void SetExternalSpeedMultiplier(float value)
+    {
+        externalSpeedMultiplier = Mathf.Clamp(value, 0f, 1.5f);
+    }
+
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
@@ -128,6 +136,8 @@ public class PlayerMotor : MonoBehaviour
 
         if (effectAggregator != null)
             currentSpeed = Mathf.Max(0f, effectAggregator.GetValue(StatType.MoveSpeed, currentSpeed));
+
+        currentSpeed *= externalSpeedMultiplier;
 
         // Движение по направлению взгляда, а не тела.
         Vector3 forward = Vector3.ProjectOnPlane(view.forward, Vector3.up);
