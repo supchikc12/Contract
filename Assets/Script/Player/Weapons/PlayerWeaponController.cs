@@ -21,7 +21,6 @@ public class PlayerWeaponController : MonoBehaviour
     [SerializeField] private float kickPitch = 4f;      // Подброс ствола за 1 ед. отдачи
 
     [Header("Плавность оружия в руках")]
-    [SerializeField] private float followPositionSpeed = 16f; // Догон позиции
     [SerializeField] private float followRotationSpeed = 10f; // Догон поворота
     [SerializeField] private float aimFollowBoost = 1.8f;     // Ускорение догона в ADS
 
@@ -45,8 +44,8 @@ public class PlayerWeaponController : MonoBehaviour
     private float kick;
     private bool followReady;
 
-    // Собственное (сглаженное) положение оружия в мире.
-    // Нельзя сглаживать от transform: родитель (TargetHand) уже повернул модель.
+    // Собственное положение оружия в мире: жёстко следует за рукой.
+    // Нельзя брать от transform: родитель (TargetHand) уже повернул модель.
     private Vector3 weaponWorldPosition;
     private float weaponAimWorldYaw; // непрерывный мировой yaw оружия
     private float weaponAimPitch;
@@ -233,7 +232,6 @@ public class PlayerWeaponController : MonoBehaviour
         float targetPitch = playerCamera != null ? playerCamera.RawAimPitch : 0f;
 
         float speedFactor = Mathf.Lerp(1f, aimFollowBoost, aimBlend);
-        float posT = 1f - Mathf.Exp(-followPositionSpeed * speedFactor * Time.deltaTime);
         float rotT = 1f - Mathf.Exp(-followRotationSpeed * speedFactor * Time.deltaTime);
 
         // В спринте оружие не отстаёт: сразу встаёт по мыши.
@@ -259,15 +257,10 @@ public class PlayerWeaponController : MonoBehaviour
         // Компенсируем позицию так, чтобы приклад остался на месте.
         Vector3 targetWorldPosition = pivotWorld - worldRotation * weaponPivotLocal;
 
-        if (!followReady || instant)
-        {
-            weaponWorldPosition = targetWorldPosition;
-            followReady = true;
-        }
-        else
-        {
-            weaponWorldPosition = Vector3.Lerp(weaponWorldPosition, targetWorldPosition, posT);
-        }
+        // Позиция всегда жёстко следует за рукой: при ходьбе оружие не отстаёт.
+        // Инерция остаётся только у поворота.
+        weaponWorldPosition = targetWorldPosition;
+        followReady = true;
 
         // Записываем сглаженное состояние в мир — перекрывает мгновенный
         // поворот родителя и даёт инерцию оружия

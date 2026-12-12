@@ -642,7 +642,7 @@ Runtime-состояние экземпляра.
   `PlayerMotor.InputEnabled = !open` и закрывает `WeaponModdingUI` при закрытии.
 - `IsOpen` — единая точка проверки для подбора и бара стамины.
 
-### 4.1d `Player/Weapons/PlayerWeaponController.cs` (367 строк)
+### 4.1d `Player/Weapons/PlayerWeaponController.cs` (360 строк)
 
 Берёт оружие в руки из слота экипировки. Клавиша `1` — основное оружие
 (`ItemCategory.Weapon`). Ведёт модель в руках: инерция, свободный доворот вокруг
@@ -658,10 +658,11 @@ Runtime-состояние экземпляра.
   в `WeaponData.adsLocalPosition/adsLocalEuler`;
 - **отдача оружия**: `AddKick(strength)` — модель смещается назад (`kickBack`) и
   подбрасывается (`kickPitch`), затухает в `LateUpdate` (`kickRecovery`);
-- **плавность**: модель догоняет цель по позиции (`followPositionSpeed = 16`)
-  и повороту (`followRotationSpeed = 10`), в ADS догон быстрее (`aimFollowBoost = 1.8`);
-  при взятии в руки — мгновенная установка без рывка. Сглаживается собственное
-  состояние оружия (`weaponWorldPosition/weaponAimWorldYaw/weaponAimPitch`), а не `transform`:
+- **плавность**: позиция модели **жёстко** следует за рукой (`weaponWorldPosition`
+  каждый кадр равен точке `TargetHand`), без отставания при ходьбе; поворот догоняет
+  (`followRotationSpeed = 10`), в ADS быстрее (`aimFollowBoost = 1.8`); при взятии
+  в руки — мгновенная установка без рывка. Сглаживается собственное состояние оружия
+  (`weaponWorldPosition/weaponAimWorldYaw/weaponAimPitch`), а не `transform`:
   родитель `TargetHand` поворачивает модель мгновенно, поэтому чтение transform
   не давало инерции;
 - **свободный доворот**: цель поворота — `PlayerCamera.RawAimWorldYaw/RawAimPitch` (сырое
