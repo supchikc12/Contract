@@ -17,6 +17,11 @@ public class PlayerWeaponController : MonoBehaviour
     [SerializeField] private float kickBack = 0.05f;    // Смещение назад за 1 ед. отдачи
     [SerializeField] private float kickPitch = 4f;      // Подброс ствола за 1 ед. отдачи
 
+    [Header("Плавность оружия в руках")]
+    [SerializeField] private float followPositionSpeed = 16f; // Догон позиции
+    [SerializeField] private float followRotationSpeed = 10f; // Догон поворота
+    [SerializeField] private float aimFollowBoost = 1.8f;     // Ускорение догона в ADS
+
     private EquipmentSlot currentSlot;
     private GameObject handModel;
     private string handItemId;
@@ -30,6 +35,7 @@ public class PlayerWeaponController : MonoBehaviour
     private bool aiming;
     private float aimBlend;
     private float kick;
+    private bool followReady;
 
     public bool IsAiming => aiming;
 
@@ -144,6 +150,7 @@ public class PlayerWeaponController : MonoBehaviour
         aiming = false;
         aimBlend = 0f;
         kick = 0f;
+        followReady = false;
 
         model.transform.localPosition = previewLocalPosition;
         model.transform.localRotation = baseRotation * Quaternion.Euler(previewLocalEuler);
@@ -163,7 +170,7 @@ public class PlayerWeaponController : MonoBehaviour
 
     private void LateUpdate()
     {
-        if (handModel == null) return;
+        if (handModel == null || handAnchor == null) return;
 
         aimBlend = Mathf.MoveTowards(aimBlend, aiming ? 1f : 0f, aimSpeed * Time.deltaTime);
         kick = Mathf.MoveTowards(kick, 0f, kickRecovery * Time.deltaTime);
@@ -175,8 +182,27 @@ public class PlayerWeaponController : MonoBehaviour
         position += Vector3.back * (kickBack * kick);
         euler += new Vector3(-kickPitch * kick, 0f, 0f);
 
-        handModel.transform.localPosition = position;
-        handModel.transform.localRotation = baseRotation * Quaternion.Euler(euler);
+        // Оружие плавно догоняет точку прицела (инерция в руках).
+        // В ADS догон быстрее, чтобы прицеливание оставалось точным.
+        Vector3 targetWorldPosition = handAnchor.TransformPoint(position);
+        Quaternion targetWorldRotation = handAnchor.rotation
+            * baseRotation * Quaternion.Euler(euler);
+
+        if (!followReady)
+        {
+            handModel.transform.SetPositionAndRotation(targetWorldPosition, targetWorldRotation);
+            followReady = true;
+            return;
+        }
+
+        float speedFactor = Mathf.Lerp(1f, aimFollowBoost, aimBlend);
+        float posT = 1f - Mathf.Exp(-followPositionSpeed * speedFactor * Time.deltaTime);
+        float rotT = 1f - Mathf.Exp(-followRotationSpeed * speedFactor * Time.deltaTime);
+
+        handModel.transform.position = Vector3.Lerp(
+            handModel.transform.position, targetWorldPosition, posT);
+        handModel.transform.rotation = Quaternion.Slerp(
+            handModel.transform.rotation, targetWorldRotation, rotT);
     }
 
     private bool IsItemInSlot(EquipmentSlot slot, string uniqueId)
@@ -197,5 +223,6 @@ public class PlayerWeaponController : MonoBehaviour
         aiming = false;
         aimBlend = 0f;
         kick = 0f;
+        followReady = false;
     }
 }
