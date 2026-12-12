@@ -15,6 +15,10 @@ public class WeaponReloadController : MonoBehaviour
     private int stage;      // 0 Ч нет, 1 Ч извлечение, 2 Ч вставка
     private float stageTime;
 
+    // «апасной магазин выбираетс€ до извлечени€, чтобы после извлечени€
+    // не вставить обратно только что вынутый магазин.
+    private ItemInstance reloadMagazine;
+
     public bool IsReloading => stage != 0;
     public int Stage => stage;
 
@@ -98,13 +102,22 @@ public class WeaponReloadController : MonoBehaviour
             return;
         }
 
-        // —тади€ 2: вставить запасной магазин
-        ItemInstance spare = FindSpareMagazine(data);
+        // —тади€ 2: вставить заранее выбранный запасной магазин.
+        // ≈сли он пропал за врем€ перезар€дки Ч ищем другой.
+        ItemInstance spare = reloadMagazine;
+        if (spare == null || spare.GetItemState() == null)
+            spare = FindSpareMagazine(data);
+
         if (spare != null)
         {
+            ItemState spareState = spare.GetItemState();
+            int rounds = MagazineService.GetRounds(spareState);
+
             state.installedMagazine = spare.GetStateData();
             spare.ReleaseOwnerSlot();
             Destroy(spare.gameObject);
+
+            Debug.Log("ѕерезар€дка: вставлен магазин, патронов " + rounds + ".");
         }
 
         Cancel();
@@ -112,7 +125,8 @@ public class WeaponReloadController : MonoBehaviour
 
     private void TryStart(ItemInstance weapon, WeaponData data)
     {
-        if (FindSpareMagazine(data) == null)
+        reloadMagazine = FindSpareMagazine(data);
+        if (reloadMagazine == null)
         {
             Debug.Log("Ќет запасного магазина.");
             return;
@@ -120,6 +134,19 @@ public class WeaponReloadController : MonoBehaviour
 
         ItemState weaponState = weapon.GetItemState();
         bool hasInstalled = weaponState != null && weaponState.installedMagazine.data != null;
+
+        // Ќе мен€ем зар€женный магазин на менее полный.
+        int installedRounds = hasInstalled ? MagazineService.GetInstalledRounds(weaponState) : 0;
+        int spareRounds = MagazineService.GetRounds(reloadMagazine.GetItemState());
+        if (hasInstalled && spareRounds < installedRounds)
+        {
+            Debug.Log("ѕерезар€дка: запасной магазин менее полный ("
+                + spareRounds + "/" + installedRounds + "), отменено.");
+            reloadMagazine = null;
+            return;
+        }
+
+        Debug.Log("ѕерезар€дка: выбран магазин, патронов " + spareRounds + ".");
 
         // ≈сли магазина в оружии нет, стади€ извлечени€ не нужна.
         stage = hasInstalled ? 1 : 2;
@@ -178,6 +205,7 @@ public class WeaponReloadController : MonoBehaviour
     private void Cancel()
     {
         if (motor != null) motor.SprintBlocked = false;
+        reloadMagazine = null;
         stage = 0;
         stageTime = 0f;
     }
