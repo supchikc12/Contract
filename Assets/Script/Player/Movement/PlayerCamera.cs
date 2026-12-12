@@ -88,6 +88,8 @@ public class PlayerCamera : MonoBehaviour
     private float recoilPitch;
     private float recoilYaw;
     private float freeAimScale = 1f; // 1 — полный конус, 0 — ADS (оружие точно в камеру)
+    private float weaponYaw;   // текущий угол оружия относительно тела
+    private float weaponPitch;
 
     public Transform Head => head;
 
@@ -242,6 +244,7 @@ public class PlayerCamera : MonoBehaviour
         // Горизонталь: сырой угол мыши уходит в оружие. Камера и голова
         // подключаются только после конуса свободного доворота оружия.
         rotation.x += mouseX;
+        UpdateWeaponAimAngles();
 
         float headYaw = HeadYaw;
 
@@ -250,12 +253,14 @@ public class PlayerCamera : MonoBehaviour
             float excess = headYaw - headYawLimit;
             body.Rotate(0f, excess, 0f);
             rotation.x -= excess;
+            weaponYaw -= excess; // тело повернулось — относительный угол оружия меньше
         }
         else if (headYaw < -headYawLimit)
         {
             float excess = headYaw + headYawLimit;
             body.Rotate(0f, excess, 0f);
             rotation.x -= excess;
+            weaponYaw -= excess;
         }
 
         // Вертикаль: тоже сначала свободный доворот оружия.
@@ -265,17 +270,39 @@ public class PlayerCamera : MonoBehaviour
         ApplyHeadRotation();
     }
 
+    // Голова читает текущее направление оружия, а не сырую мышь:
+    // оружие успевает повернуться, и только потом стартует камера.
+    private void UpdateWeaponAimAngles()
+    {
+        if (weaponController != null && weaponController.HasAimRotation && head != null)
+        {
+            Transform parent = head.parent;
+            Quaternion parentRotation = parent != null ? parent.rotation : transform.rotation;
+
+            Vector3 euler = (Quaternion.Inverse(parentRotation)
+                * weaponController.AimWorldRotation).eulerAngles;
+
+            weaponYaw = Mathf.DeltaAngle(0f, euler.y);
+            weaponPitch = Mathf.DeltaAngle(0f, euler.x);
+            return;
+        }
+
+        weaponYaw = rotation.x;
+        weaponPitch = rotation.y;
+    }
+
     // Внутри конуса свободного доворота голова и камера стоят:
     // в этом диапазоне двигается только оружие.
-    private float HeadYaw => ApplyDeadZone(rotation.x, weaponFreeAimYaw * freeAimScale);
-    private float HeadPitch => ApplyDeadZone(rotation.y, weaponFreeAimPitch * freeAimScale);
+    private float HeadYaw => ApplyDeadZone(weaponYaw, weaponFreeAimYaw * freeAimScale);
+    private float HeadPitch => ApplyDeadZone(weaponPitch, weaponFreeAimPitch * freeAimScale);
 
     private void ApplyHeadRotation()
     {
         if (head == null) return;
 
-        head.localRotation = Quaternion.Euler(
-            HeadPitch + recoilPitch, HeadYaw + recoilYaw, 0f);
+        // Отдача уже входит в направление оружия (RawAimWorldRotation),
+        // поэтому здесь её второй раз не добавляем.
+        head.localRotation = Quaternion.Euler(HeadPitch, HeadYaw, 0f);
     }
 
     // Сырое направление мыши в мире — по нему целится оружие.
@@ -321,6 +348,7 @@ public class PlayerCamera : MonoBehaviour
 
         body.Rotate(0f, step, 0f);
         rotation.x -= step;
+        weaponYaw -= step; // оружие остаётся в мире, относительный угол меньше
         ApplyHeadRotation();
     }
 

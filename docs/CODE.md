@@ -573,27 +573,29 @@ Runtime-состояние экземпляра.
 - Показывает подсказку `E — подобрать`; при неудаче — «Нет свободного слота или контейнера».
 - Подсказка создаётся в рантайме на отдельном Canvas (`ScreenSpaceOverlay`, sorting order 100).
 
-### 4.1b `Player/Movement/PlayerCamera.cs` (374 строки)
+### 4.1b `Player/Movement/PlayerCamera.cs` (401 строка)
 
-Часть Squad-механики: каскад **свободный доворот оружия → камера/голова модели → тело**.
-Мышь сначала доворачивает только оружие; камера и голова стоят, пока не выйдешь из конуса.
+Часть Squad-механики: каскад **оружие → камера/голова модели → тело**.
+Голова и камера читают текущее (сглаженное) направление оружия, а не сырую мышь,
+поэтому сначала физически поворачивается оружие.
 
 - Камера живёт под `Player/CameraRig`, а не под `GG/Head`: позиция каждый `LateUpdate`
   берётся из `head.position`, а поворот плавно догоняет `head.rotation`
   (`cameraLagSpeed = 12`; в ADS — быстрее, `adsCameraLagBoost = 2`;
   первый кадр — мгновенная установка).
-- **Свободный доворот оружия**: сырой угол мыши (`rotation`) целиком уходит в оружие,
-  а `GG/Head` (камера и голова) стоит, пока |угол| не превысит `weaponFreeAimYaw = 20°`
-  / `weaponFreeAimPitch = 10°`. Дальше камера поворачивается на превышение, а оружие
-  остаётся впереди камеры на величину конуса — как на референсе. Конус работает только
-  с оружием в руках и плавно схлопывается в ADS (`freeAimAdsSpeed = 10`), чтобы оружие
-  смотрело точно в камеру.
+- **Свободный доворот оружия**: сырой угол мыши (`rotation`) целиком уходит в оружие
+  (с инерцией). `UpdateWeaponAimAngles` каждый кадр берёт **текущее** направление оружия
+  (`AimWorldRotation`) и вычитает конус `weaponFreeAimYaw = 20°` / `weaponFreeAimPitch = 10°`.
+  Пока оружие не довернулось на конус, `GG/Head` стоит; дальше голова и камера идут
+  вслед за оружием. Конус работает только с оружием в руках и плавно схлопывается
+  в ADS (`freeAimAdsSpeed = 10`), чтобы оружие смотрело точно в камеру.
 - `GG/Head` — это прицел (yaw/pitch мыши), иерархия: `TargetHand` теперь под `Head`
   (оружие следует и по вертикали).
 - Остальное: мышь, `headYawLimit`, доворот тела (`bodyAlignSpeed`), присед, шаговая тряска.
-- **Каскад**: сначала оружие свободно доворачивается в конусе (`weaponFreeAimYaw/Pitch`),
-  затем камера и голова модели (после конуса), тело — после `bodyAlignThreshold`
-  и (опционально) только в движении (`bodyAlignOnlyWhenMoving`).
+- **Каскад**: оружие доворачивается первым → голова модели (после конуса) → камера
+  (`cameraLagSpeed`) → тело (после `bodyAlignThreshold`, опционально только в движении).
+  Голова/камера берут угол оружия из предыдущего кадра, поэтому даже не начинают
+  движение, пока оружие не повернулось на конус.
 - **ADS**: `SetAiming(true)` плавно меняет FOV камеры на `adsFieldOfView = 45` (скорость `adsFovSpeed = 8`).
 - **Отдача**: `AddRecoil(pitch, yaw)` добавляет смещение к прицелу (`recoilPitch/recoilYaw`),
   затухает со скоростью `recoilRecovery = 8`; клампы ±25°.
@@ -616,8 +618,9 @@ Runtime-состояние экземпляра.
 | `OnEnable/OnDisable` | подписка/отписка на `PlayerMotor.Jumped` и `Landed` |
 | `Update` | при `InputEnabled` — `CameraLook`; при открытом инвентаре мышь не крутит камеру |
 | `LateUpdate` | `AlignBodyToView`, `UpdateCameraHeight`, `UpdateCameraBob`, `ApplyCameraLag`, `UpdateFieldOfView` |
-| `CameraLook` | сырой угол мыши копится в `rotation`; `HeadYaw`/`HeadPitch` = угол минус конус; после `headYawLimit` тело подхватывает остаток |
-| `ApplyHeadRotation` | единая запись `HeadYaw/HeadPitch` + отдача в `head.localRotation` |
+| `CameraLook` | сырой угол мыши копится в `rotation`; угол головы берётся из оружия; после `headYawLimit` тело подхватывает остаток |
+| `UpdateWeaponAimAngles` | переводит `AimWorldRotation` оружия в `weaponYaw/weaponPitch` относительно тела |
+| `ApplyHeadRotation` | запись `HeadYaw/HeadPitch` в `head.localRotation` (отдача уже входит в направление оружия) |
 | `RawAimWorldRotation` | свойство: сырое направление мыши в мире — цель для оружия |
 | `AlignBodyToView` | плавный доворот тела после `bodyAlignThreshold` (по `HeadYaw`); только в движении, если `bodyAlignOnlyWhenMoving` |
 | `ApplyCameraLag` | камера догоняет `head.rotation` (`cameraLagSpeed`), в ADS быстрее |
@@ -635,7 +638,7 @@ Runtime-состояние экземпляра.
   `PlayerMotor.InputEnabled = !open` и закрывает `WeaponModdingUI` при закрытии.
 - `IsOpen` — единая точка проверки для подбора и бара стамины.
 
-### 4.1d `Player/Weapons/PlayerWeaponController.cs` (338 строк)
+### 4.1d `Player/Weapons/PlayerWeaponController.cs` (354 строки)
 
 Берёт оружие в руки из слота экипировки. Клавиша `1` — основное оружие
 (`ItemCategory.Weapon`).
@@ -659,6 +662,11 @@ Runtime-состояние экземпляра.
 - **свободный доворот**: цель поворота — `PlayerCamera.RawAimWorldRotation` (сырое
   направление мыши), а не `TargetHand`. Поэтому оружие уходит вперёд камеры в пределах
   конуса `weaponFreeAimYaw/Pitch`, а камера и голова догоняют уже после конуса;
+- `AimWorldRotation` — текущее (сглаженное) направление оружия в мире, `HasAimRotation` —
+  готовность. Их читает `PlayerCamera.UpdateWeaponAimAngles`, поэтому камера/голова
+  стартуют только после реального доворота оружия;
+- `[DefaultExecutionOrder(100)]` — `LateUpdate` оружия после камеры: тело уже довернулось,
+  и оружие последним ставит мировую позу (без рывка при довороте тела);
 - **точка вращения — приклад**: `ComputeFreeAimPivot` находит край модели по самой
   длинной оси, ближайший к руке, и сдвигает точку внутрь на `freeAimPivotInset = 0.05`.
   Позиция компенсируется (`pivotWorld - rotation * pivotLocal`), поэтому приклад

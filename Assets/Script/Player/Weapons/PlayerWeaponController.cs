@@ -4,6 +4,7 @@ using UnityEngine;
 // Клавиша 1 — основное оружие (ItemCategory.Weapon). В руках показывается
 // 3D-модель предмета на точке GG/TargetHand; прицел и стрельба будут позже.
 [DisallowMultipleComponent]
+[DefaultExecutionOrder(100)] // LateUpdate после камеры: тело уже довернулось, оружие ставит позу последним
 public class PlayerWeaponController : MonoBehaviour
 {
     [Header("Ссылки")]
@@ -56,6 +57,21 @@ public class PlayerWeaponController : MonoBehaviour
 
     public bool IsInHands => handModel != null;
     public Transform HandModel => handModel != null ? handModel.transform : null;
+
+    // Оружие в руках и его сглаженное направление готово
+    public bool HasAimRotation => handModel != null && followReady;
+
+    // Текущее (сглаженное) направление оружия в мире.
+    // По нему идут голова и камера, поэтому оружие поворачивается первым.
+    public Quaternion AimWorldRotation
+    {
+        get
+        {
+            if (followReady) return weaponAimWorldRotation;
+            if (handAnchor != null) return handAnchor.rotation;
+            return transform.rotation;
+        }
+    }
 
     // Переключение прицеливания (ADS)
     public void SetAiming(bool value)
