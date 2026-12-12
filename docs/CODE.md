@@ -573,7 +573,7 @@ Runtime-состояние экземпляра.
 - Показывает подсказку `E — подобрать`; при неудаче — «Нет свободного слота или контейнера».
 - Подсказка создаётся в рантайме на отдельном Canvas (`ScreenSpaceOverlay`, sorting order 100).
 
-### 4.1b `Player/Movement/PlayerCamera.cs` (401 строка)
+### 4.1b `Player/Movement/PlayerCamera.cs` (413 строк)
 
 Часть Squad-механики: каскад **оружие → камера/голова модели → тело**.
 Голова и камера читают текущее (сглаженное) направление оружия, а не сырую мышь,
@@ -584,18 +584,18 @@ Runtime-состояние экземпляра.
   (`cameraLagSpeed = 12`; в ADS — быстрее, `adsCameraLagBoost = 2`;
   первый кадр — мгновенная установка).
 - **Свободный доворот оружия**: сырой угол мыши (`rotation`) целиком уходит в оружие
-  (с инерцией). `UpdateWeaponAimAngles` каждый кадр берёт **текущее** направление оружия
-  (`AimWorldRotation`) и вычитает конус `weaponFreeAimYaw = 20°` / `weaponFreeAimPitch = 10°`.
-  Пока оружие не довернулось на конус, `GG/Head` стоит; дальше голова и камера идут
-  вслед за оружием. Конус работает только с оружием в руках и плавно схлопывается
-  в ADS (`freeAimAdsSpeed = 10`), чтобы оружие смотрело точно в камеру.
+  (с инерцией). `UpdateWeaponAimAngles` берёт текущее направление оружия, а
+  `UpdateHeadFromWeapon` держит голову как «поводок»: оружие свободно ходит в конусе
+  `weaponFreeAimYaw = 20°` / `weaponFreeAimPitch = 10°` **вокруг текущего взгляда**,
+  голова подтягивается только когда оружие выходит за край. Поэтому и при развороте
+  сначала двигается оружие, затем голова. Конус работает только с оружием и плавно
+  схлопывается в ADS (`freeAimAdsSpeed = 10`), чтобы оружие смотрело точно в камеру.
 - `GG/Head` — это прицел (yaw/pitch мыши), иерархия: `TargetHand` теперь под `Head`
   (оружие следует и по вертикали).
 - Остальное: мышь, `headYawLimit`, доворот тела (`bodyAlignSpeed`), присед, шаговая тряска.
-- **Каскад**: оружие доворачивается первым → голова модели (после конуса) → камера
-  (`cameraLagSpeed`) → тело (после `bodyAlignThreshold`, опционально только в движении).
-  Голова/камера берут угол оружия из предыдущего кадра, поэтому даже не начинают
-  движение, пока оружие не повернулось на конус.
+- **Каскад**: оружие → голова («поводок» вокруг текущего взгляда) → камера
+  (`cameraLagSpeed`) → тело (`bodyAlignThreshold`, опционально только в движении).
+  Работает симметрично: и при довороте, и при развороте сначала двигается оружие.
 - **ADS**: `SetAiming(true)` плавно меняет FOV камеры на `adsFieldOfView = 45` (скорость `adsFovSpeed = 8`).
 - **Отдача**: `AddRecoil(pitch, yaw)` добавляет смещение к голове (`recoilPitch/recoilYaw`)
   после конуса и затухает со скоростью `recoilRecovery = 8`; клампы ±25°. Так небольшой
@@ -619,11 +619,12 @@ Runtime-состояние экземпляра.
 | `OnEnable/OnDisable` | подписка/отписка на `PlayerMotor.Jumped` и `Landed` |
 | `Update` | при `InputEnabled` — `CameraLook`; при открытом инвентаре мышь не крутит камеру |
 | `LateUpdate` | `AlignBodyToView`, `UpdateCameraHeight`, `UpdateCameraBob`, `ApplyCameraLag`, `UpdateFieldOfView` |
-| `CameraLook` | сырой угол мыши копится в `rotation`; угол головы берётся из оружия; после `headYawLimit` тело подхватывает остаток |
+| `CameraLook` | сырой угол мыши; `UpdateHeadFromWeapon`; после `headYawLimit` тело подхватывает остаток |
 | `UpdateWeaponAimAngles` | переводит `AimWorldRotation` оружия в `weaponYaw/weaponPitch` относительно тела |
-| `ApplyHeadRotation` | запись `HeadYaw/HeadPitch` + отдача в `head.localRotation` (отдача после конуса) |
+| `UpdateHeadFromWeapon` | «поводок»: голова подтягивается к оружию только за краем конуса |
+| `ApplyHeadRotation` | запись `headYaw/headPitch` + отдача в `head.localRotation` (отдача после поводка) |
 | `RawAimWorldYaw` / `RawAimPitch` | свойства: непрерывное направление мыши в мире без отдачи — цель для оружия |
-| `AlignBodyToView` | плавный доворот тела после `bodyAlignThreshold` (по `HeadYaw`); только в движении, если `bodyAlignOnlyWhenMoving` |
+| `AlignBodyToView` | плавный доворот тела после `bodyAlignThreshold` (по `headYaw`); только в движении, если `bodyAlignOnlyWhenMoving` |
 | `ApplyCameraLag` | камера догоняет `head.rotation` (`cameraLagSpeed`), в ADS быстрее |
 | `UpdateCameraHeight` | высота камеры следует за сжатием капсулы (`CurrentHeight / StandHeight`) |
 | `UpdateCameraBob` | шаговая тряска, толчки от прыжка/приземления, возврат камеры |
