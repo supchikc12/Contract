@@ -9,6 +9,7 @@ public class PlayerCamera : MonoBehaviour
     [SerializeField] private Transform head;
     [SerializeField] private Transform body;
     [SerializeField] private PlayerMotor motor;
+    [SerializeField] private PlayerWeaponController weaponController;
 
     [Header("Чувствительность")]
     [Range(0.1f, 9f)]
@@ -31,6 +32,15 @@ public class PlayerCamera : MonoBehaviour
     [Header("Инерция камеры")]
     [Tooltip("Скорость догона камеры за прицелом; больше — жёстче")]
     [SerializeField] private float cameraLagSpeed = 12f;
+
+    [Tooltip("Камера следует за оружием: сначала двигается оружие, затем камера")]
+    [SerializeField] private bool cameraFollowsWeapon = true;
+
+    [Tooltip("Скорость догона камеры за оружием; меньше — сильнее отставание")]
+    [SerializeField] private float weaponCameraLagSpeed = 14f;
+
+    [Tooltip("Ускорение догона камеры в ADS")]
+    [SerializeField] private float adsCameraLagBoost = 2f;
 
     [Header("Прицеливание (ADS)")]
     [SerializeField] private float adsFieldOfView = 45f;
@@ -99,6 +109,7 @@ public class PlayerCamera : MonoBehaviour
     private void EnsureReferences()
     {
         if (motor == null) motor = GetComponent<PlayerMotor>();
+        if (weaponController == null) weaponController = GetComponent<PlayerWeaponController>();
         if (body == null) body = transform;
 
         if (head == null)
@@ -195,6 +206,14 @@ public class PlayerCamera : MonoBehaviour
 
         Quaternion target = head.rotation;
 
+        // Оружие ведущее: камера догоняет его сглаженное направление,
+        // поэтому визуально сначала двигается оружие, затем камера и голова.
+        bool followWeapon = cameraFollowsWeapon && weaponController != null
+            && weaponController.HasAimRotation;
+
+        if (followWeapon)
+            target = weaponController.AimWorldRotation;
+
         if (!cameraReady)
         {
             cameraTransform.rotation = target;
@@ -202,7 +221,10 @@ public class PlayerCamera : MonoBehaviour
             return;
         }
 
-        float t = 1f - Mathf.Exp(-cameraLagSpeed * Time.deltaTime);
+        float speed = followWeapon ? weaponCameraLagSpeed : cameraLagSpeed;
+        if (aiming) speed *= adsCameraLagBoost;
+
+        float t = 1f - Mathf.Exp(-speed * Time.deltaTime);
         cameraTransform.rotation = Quaternion.Slerp(cameraTransform.rotation, target, t);
     }
 

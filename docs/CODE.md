@@ -573,40 +573,48 @@ Runtime-состояние экземпляра.
 - Показывает подсказку `E — подобрать`; при неудаче — «Нет свободного слота или контейнера».
 - Подсказка создаётся в рантайме на отдельном Canvas (`ScreenSpaceOverlay`, sorting order 100).
 
-### 4.1b `Player/Movement/PlayerCamera.cs` (315 строк)
+### 4.1b `Player/Movement/PlayerCamera.cs` (336 строк)
 
-Часть Squad-механики: каскад **оружие → голова модели → тело**, камера — с инерцией.
+Часть Squad-механики: каскад **оружие → камера/голова модели → тело**. Оружие ведущее:
+камера догоняет его сглаженное направление, а не мгновенный прицел.
 
 - Камера живёт под `Player/CameraRig`, а не под `GG/Head`: позиция каждый `LateUpdate`
-  берётся из `head.position`, а поворот плавно догоняет `head.rotation`
-  (`cameraLagSpeed = 12`; первый кадр — мгновенная установка).
+  берётся из `head.position`, а поворот плавно догоняет **направление оружия**
+  (`PlayerWeaponController.AimWorldRotation`) со скоростью `weaponCameraLagSpeed = 14`.
+  Без оружия в руках камера догоняет `head.rotation` (`cameraLagSpeed = 12`);
+  в ADS догон ускоряется (`adsCameraLagBoost = 2`). Включается `cameraFollowsWeapon`.
 - `GG/Head` — это прицел (yaw/pitch мыши), иерархия: `TargetHand` теперь под `Head`
   (оружие следует и по вертикали).
 - Остальное: мышь, `headYawLimit`, доворот тела (`bodyAlignSpeed`), присед, шаговая тряска.
-- **Каскад прицела**: оружие в руках следует за прицелом с инерцией (`PlayerWeaponController`),
-  голова модели подключается после мёртвой зоны (`PlayerProceduralBody`), тело — после
-  `bodyAlignThreshold` и (опционально) только в движении (`bodyAlignOnlyWhenMoving`).
+- **Каскад прицела**: мышь мгновенно крутит только `GG/Head` (невидимый прицел).
+  Оружие догоняет его с инерцией и становится ведущим; камера и голова модели догоняют
+  уже сглаженное направление оружия (`AimWorldRotation`), тело — после `bodyAlignThreshold`
+  и (опционально) только в движении (`bodyAlignOnlyWhenMoving`).
 - **ADS**: `SetAiming(true)` плавно меняет FOV камеры на `adsFieldOfView = 45` (скорость `adsFovSpeed = 8`).
 - **Отдача**: `AddRecoil(pitch, yaw)` добавляет смещение к прицелу (`recoilPitch/recoilYaw`),
   затухает со скоростью `recoilRecovery = 8`; клампы ±25°.
 
 Обзор от первого лица и камера. Не двигает игрока и не трогает инвентарь.
 
-Поля: `head`, `body`, `motor`, `sensitivity` (0.1–9), `yRotationLimit` (0–90),
-`headYawLimit` (5–120, по умолчанию 60), `bodyAlignSpeed = 240` (°/с, 0 = выключить),
+Поля: `head`, `body`, `motor`, `weaponController`, `sensitivity` (0.1–9),
+`yRotationLimit` (0–90), `headYawLimit` (5–120, по умолчанию 60),
+`bodyAlignSpeed = 240` (°/с, 0 = выключить),
 `bodyAlignThreshold = 25` (0–120, с какого угла подключается тело),
-`bodyAlignOnlyWhenMoving = true`, `bobFrequency`, `bobAmount`, `bobSmoothing`,
-`bobSharpness`, `landShakeStrength`, `jumpShakeStrength`, `impactDistance`, `impactRecovery`.
+`bodyAlignOnlyWhenMoving = true`, `cameraLagSpeed = 12`, `cameraFollowsWeapon = true`,
+`weaponCameraLagSpeed = 14`, `adsCameraLagBoost = 2`, `bobFrequency`, `bobAmount`,
+`bobSmoothing`, `bobSharpness`, `landShakeStrength`, `jumpShakeStrength`,
+`impactDistance`, `impactRecovery`.
 
 | Метод | Назначение |
 |---|---|
 | `Awake` | `EnsureReferences`, базовые позиции головы |
 | `OnEnable/OnDisable` | подписка/отписка на `PlayerMotor.Jumped` и `Landed` |
 | `Update` | при `InputEnabled` — `CameraLook`; при открытом инвентаре мышь не крутит камеру |
-| `LateUpdate` | `AlignBodyToView`, `UpdateCameraHeight`, `UpdateCameraBob` |
+| `LateUpdate` | `AlignBodyToView`, `UpdateCameraHeight`, `UpdateCameraBob`, `ApplyCameraLag`, `UpdateFieldOfView` |
 | `CameraLook` | pitch — только `head.localRotation`; yaw — сначала голова, после `headYawLimit` тело подхватывает остаток |
 | `ApplyHeadRotation` | единая запись yaw/pitch (с отдачей) в `head.localRotation` |
 | `AlignBodyToView` | плавный доворот тела после `bodyAlignThreshold`; только в движении, если `bodyAlignOnlyWhenMoving` |
+| `ApplyCameraLag` | камера догоняет направление оружия (или `head.rotation` без оружия), в ADS быстрее |
 | `UpdateCameraHeight` | высота камеры следует за сжатием капсулы (`CurrentHeight / StandHeight`) |
 | `UpdateCameraBob` | шаговая тряска, толчки от прыжка/приземления, возврат камеры |
 
@@ -621,7 +629,7 @@ Runtime-состояние экземпляра.
   `PlayerMotor.InputEnabled = !open` и закрывает `WeaponModdingUI` при закрытии.
 - `IsOpen` — единая точка проверки для подбора и бара стамины.
 
-### 4.1d `Player/Weapons/PlayerWeaponController.cs` (201 строка)
+### 4.1d `Player/Weapons/PlayerWeaponController.cs` (257 строк)
 
 Берёт оружие в руки из слота экипировки. Клавиша `1` — основное оружие
 (`ItemCategory.Weapon`).
@@ -639,9 +647,14 @@ Runtime-состояние экземпляра.
 - **плавность**: модель догоняет точку прицела по позиции (`followPositionSpeed = 16`)
   и повороту (`followRotationSpeed = 10`), в ADS догон быстрее (`aimFollowBoost = 1.8`);
   при взятии в руки — мгновенная установка без рывка. Сглаживается собственное
-  состояние оружия (`weaponWorldPosition/weaponWorldRotation`), а не `transform`:
+  состояние оружия (`weaponWorldPosition/weaponAimWorldRotation`), а не `transform`:
   родитель `TargetHand` поворачивает модель мгновенно, поэтому чтение transform
   не давало инерции;
+- `AimWorldRotation` — сглаженное направление оружия в мире; его читают камера
+  (`PlayerCamera.ApplyCameraLag`) и голова модели (`PlayerProceduralBody.ApplyAimHead`),
+  поэтому сначала двигается оружие, затем они. `HasAimRotation` — состояние готовности;
+- `[DefaultExecutionOrder(-100)]` — `LateUpdate` оружия выполняется раньше камеры,
+  чтобы она читала свежее направление;
 - в `Update` руки очищаются, если предмет пропал из слота (снят/выброшен);
 - прицел и стрельба пока не реализованы — это заглушка до моделей.
 
@@ -1287,7 +1300,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 - Цвет: красный → зелёный по проценту; серый `[LOCK]`, когда `SprintBlocked`.
 - `GUIStyle` кэшируется по размеру шрифта.
 
-### 4.22 `Player/Body/PlayerProceduralBody.cs` (369 строк)
+### 4.22 `Player/Body/PlayerProceduralBody.cs` (387 строк)
 
 Анимирует готовую модель игрока, которая лежит в сцене: `Player/VisualBody`.
 Скрипт ничего не создаёт и не удаляет — только вращает сохранённые в сцене части.
@@ -1315,9 +1328,10 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 - Соответствие костей: `spine.001` ← `UpperBody`, `thigh.L/R` ← бёдра, `shin.L/R` ← колени,
   `foot.L/R` ← стопы, `upper_arm.L/R` ← плечи, `forearm.L/R` ← локти.
 - Каскад прицела (имитация Squad): пока оружие в руках (`PlayerWeaponController.IsInHands`),
-  кость шеи `spine.004` доворачивается к прицелу (`yaw`/`pitch` из `GG/Head`) в `ApplyAimHead`
-  с мёртвой зоной (`headAimDeadZoneYaw/Pitch = 4/3°`), лимитами (`headAimYawLimit/PitchLimit = 60°`)
-  и сглаживанием (`headAimSpeed = 8`). Сначала двигается оружие, затем голова модели,
+  кость шеи `spine.004` доворачивается в `ApplyAimHead` к **сглаженному направлению оружия**
+  (`AimWorldRotation`; без оружия — к `GG/Head`) с мёртвой зоной
+  (`headAimDeadZoneYaw/Pitch = 4/3°`), лимитами (`headAimYawLimit/PitchLimit = 60°`)
+  и сглаживанием (`headAimSpeed = 8`). Сначала двигается оружие, затем камера и голова,
   затем тело (`PlayerCamera.bodyAlignThreshold`).
 - Гибридный режим: `syncRigFromModel = true` и наличие `Animator` на `modelRoot` включают
   ведение рига от модели: `Update` не вращает части, а `LateUpdate` переносит позу костей
@@ -1544,7 +1558,7 @@ trigger: для осмотра/урона нужен `QueryTriggerInteraction.Co
 | ADS | `WeaponShootingController`, `PlayerCamera` | FOV 60→45, скорость ×0.5, разброс ×0.3, отдача ×0.6 |
 | Отдача | `WeaponShootingController` | 0.8° вверх + 0.35° вбок × recoil × эффекты |
 | Прочность АК | `WeaponData` | 100 максимум, −0.1 за выстрел, при 0 — клин |
-| Инерция камеры | `PlayerCamera.cameraLagSpeed` | 12 (догон прицела); голова модели — до ±60° |
+| Инерция камеры | `PlayerCamera` | 14 за оружием (`weaponCameraLagSpeed`), 12 за прицелом без оружия, ADS ×2 |
 | Мин. коллайдер предмета | `ItemPrefabFactory.Create3D` | 5 см по каждой оси (подбор мелких предметов) |
 | Бар стамины (1080p) | `PlayerStaminaBar` | 280×20 px, масштаб 0.8…2.5 от высоты экрана |
 

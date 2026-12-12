@@ -4,6 +4,7 @@ using UnityEngine;
 // Клавиша 1 — основное оружие (ItemCategory.Weapon). В руках показывается
 // 3D-модель предмета на точке GG/TargetHand; прицел и стрельба будут позже.
 [DisallowMultipleComponent]
+[DefaultExecutionOrder(-100)] // LateUpdate раньше камеры: она читает свежий поворот оружия
 public class PlayerWeaponController : MonoBehaviour
 {
     [Header("Ссылки")]
@@ -40,12 +41,26 @@ public class PlayerWeaponController : MonoBehaviour
     // Собственное (сглаженное) положение оружия в мире.
     // Нельзя сглаживать от transform: родитель (TargetHand) уже повернул модель.
     private Vector3 weaponWorldPosition;
-    private Quaternion weaponWorldRotation = Quaternion.identity;
+    private Quaternion weaponAimWorldRotation = Quaternion.identity;
 
     public bool IsAiming => aiming;
 
     public bool IsInHands => handModel != null;
     public Transform HandModel => handModel != null ? handModel.transform : null;
+
+    // Оружие уже в руках и его сглаженное направление готово
+    public bool HasAimRotation => handModel != null && followReady;
+
+    // Сглаженное направление оружия в мире: за ним идут камера и голова модели
+    public Quaternion AimWorldRotation
+    {
+        get
+        {
+            if (followReady) return weaponAimWorldRotation;
+            if (handAnchor != null) return handAnchor.rotation;
+            return transform.rotation;
+        }
+    }
 
     // Переключение прицеливания (ADS)
     public void SetAiming(bool value)
@@ -190,13 +205,12 @@ public class PlayerWeaponController : MonoBehaviour
         // Оружие плавно догоняет точку прицела (инерция в руках).
         // В ADS догон быстрее, чтобы прицеливание оставалось точным.
         Vector3 targetWorldPosition = handAnchor.TransformPoint(position);
-        Quaternion targetWorldRotation = handAnchor.rotation
-            * baseRotation * Quaternion.Euler(euler);
+        Quaternion targetAimRotation = handAnchor.rotation;
 
         if (!followReady)
         {
             weaponWorldPosition = targetWorldPosition;
-            weaponWorldRotation = targetWorldRotation;
+            weaponAimWorldRotation = targetAimRotation;
             followReady = true;
         }
         else
@@ -206,12 +220,17 @@ public class PlayerWeaponController : MonoBehaviour
             float rotT = 1f - Mathf.Exp(-followRotationSpeed * speedFactor * Time.deltaTime);
 
             weaponWorldPosition = Vector3.Lerp(weaponWorldPosition, targetWorldPosition, posT);
-            weaponWorldRotation = Quaternion.Slerp(weaponWorldRotation, targetWorldRotation, rotT);
+            weaponAimWorldRotation = Quaternion.Slerp(weaponAimWorldRotation, targetAimRotation, rotT);
         }
+
+        // Модель ставится по сглаженному направлению оружия; локальный
+        // поворот (прицел/отдача/поворот из ассета) применяется поверх.
+        Quaternion worldRotation = weaponAimWorldRotation
+            * baseRotation * Quaternion.Euler(euler);
 
         // Записываем сглаженное состояние в мир — перекрывает мгновенный
         // поворот родителя и даёт инерцию оружия
-        handModel.transform.SetPositionAndRotation(weaponWorldPosition, weaponWorldRotation);
+        handModel.transform.SetPositionAndRotation(weaponWorldPosition, worldRotation);
     }
 
     private bool IsItemInSlot(EquipmentSlot slot, string uniqueId)
@@ -233,5 +252,6 @@ public class PlayerWeaponController : MonoBehaviour
         aimBlend = 0f;
         kick = 0f;
         followReady = false;
+        weaponAimWorldRotation = Quaternion.identity;
     }
 }
