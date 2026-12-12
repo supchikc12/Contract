@@ -23,6 +23,11 @@ public class PlayerWeaponController : MonoBehaviour
     [SerializeField] private float followRotationSpeed = 10f; // Догон поворота
     [SerializeField] private float aimFollowBoost = 1.8f;     // Ускорение догона в ADS
 
+    [Header("Точка вращения свободного доворота")]
+    [Tooltip("Сдвиг точки вращения от края приклада внутрь, доля длины оружия")]
+    [Range(0f, 0.4f)]
+    [SerializeField] private float freeAimPivotInset = 0.05f;
+
     private EquipmentSlot currentSlot;
     private GameObject handModel;
     private string handItemId;
@@ -42,6 +47,10 @@ public class PlayerWeaponController : MonoBehaviour
     // Нельзя сглаживать от transform: родитель (TargetHand) уже повернул модель.
     private Vector3 weaponWorldPosition;
     private Quaternion weaponAimWorldRotation = Quaternion.identity;
+
+    // Точка приклада в локальных осях модели, в метрах: вокруг неё
+    // доворачивается оружие, поэтому ствол идёт быстрее приклада.
+    private Vector3 weaponPivotLocal;
 
     public bool IsAiming => aiming;
 
@@ -173,6 +182,7 @@ public class PlayerWeaponController : MonoBehaviour
         currentSlot = slot;
         handItemId = data.uniqueId;
         handModel = model;
+        weaponPivotLocal = ComputeFreeAimPivot(model);
         Debug.Log("В руках: " + data.data.itemName);
     }
 
@@ -190,9 +200,13 @@ public class PlayerWeaponController : MonoBehaviour
         position += Vector3.back * (kickBack * kick);
         euler += new Vector3(-kickPitch * kick, 0f, 0f);
 
-        // Оружие плавно догоняет точку прицела (инерция в руках).
-        // В ADS догон быстрее, чтобы прицеливание оставалось точным.
-        Vector3 targetWorldPosition = handAnchor.TransformPoint(position);
+        // Нейтральная поза оружия: без свободного доворота.
+        Quaternion localRotation = baseRotation * Quaternion.Euler(euler);
+        Quaternion neutralRotation = handAnchor.rotation * localRotation;
+        Vector3 neutralPosition = handAnchor.TransformPoint(position);
+
+        // Приклад — неподвижная точка вращения; ствол описывает дугу.
+        Vector3 pivotWorld = neutralPosition + neutralRotation * weaponPivotLocal;
 
         // Оружие целится по сырому направлению мыши и свободно уходит
         // вперёд камеры в пределах конуса (PlayerCamera.weaponFreeAimYaw/Pitch).
@@ -200,30 +214,103 @@ public class PlayerWeaponController : MonoBehaviour
             ? playerCamera.RawAimWorldRotation
             : handAnchor.rotation;
 
+        float speedFactor = Mathf.Lerp(1f, aimFollowBoost, aimBlend);
+        float posT = 1f - Mathf.Exp(-followPositionSpeed * speedFactor * Time.deltaTime);
+        float rotT = 1f - Mathf.Exp(-followRotationSpeed * speedFactor * Time.deltaTime);
+
+        if (!followReady)
+            weaponAimWorldRotation = targetAimRotation;
+        else
+            weaponAimWorldRotation = Quaternion.Slerp(
+                weaponAimWorldRotation, targetAimRotation, rotT);
+
+        // Модель ставится по сглаженному направлению оружия; локальный
+        // поворот (прицел/отдача/поворот из ассета) применяется поверх.
+        Quaternion worldRotation = weaponAimWorldRotation * localRotation;
+
+        // Компенсируем позицию так, чтобы приклад остался на месте.
+        Vector3 targetWorldPosition = pivotWorld - worldRotation * weaponPivotLocal;
+
         if (!followReady)
         {
             weaponWorldPosition = targetWorldPosition;
-            weaponAimWorldRotation = targetAimRotation;
             followReady = true;
         }
         else
         {
-            float speedFactor = Mathf.Lerp(1f, aimFollowBoost, aimBlend);
-            float posT = 1f - Mathf.Exp(-followPositionSpeed * speedFactor * Time.deltaTime);
-            float rotT = 1f - Mathf.Exp(-followRotationSpeed * speedFactor * Time.deltaTime);
-
             weaponWorldPosition = Vector3.Lerp(weaponWorldPosition, targetWorldPosition, posT);
-            weaponAimWorldRotation = Quaternion.Slerp(weaponAimWorldRotation, targetAimRotation, rotT);
         }
-
-        // Модель ставится по сглаженному направлению оружия; локальный
-        // поворот (прицел/отдача/поворот из ассета) применяется поверх.
-        Quaternion worldRotation = weaponAimWorldRotation
-            * baseRotation * Quaternion.Euler(euler);
 
         // Записываем сглаженное состояние в мир — перекрывает мгновенный
         // поворот родителя и даёт инерцию оружия
         handModel.transform.SetPositionAndRotation(weaponWorldPosition, worldRotation);
+    }
+
+    // Ищет точку приклада: край по самой длинной оси модели, ближайший к руке.
+    // Возвращает смещение от центра модели в метрах вдоль её локальных осей.
+    private Vector3 ComputeFreeAimPivot(GameObject model)
+    {
+        Renderer[] renderers = model.GetComponentsInChildren<Renderer>(true);
+        if (renderers.Length == 0 || handAnchor == null) return Vector3.zero;
+
+        Transform t = model.transform;
+
+        Vector3 min = Vector3.one * float.MaxValue;
+        Vector3 max = Vector3.one * float.MinValue;
+        bool hasBounds = false;
+
+        foreach (Renderer r in renderers)
+        {
+            Bounds b = r.bounds;
+            Vector3 c = b.center;
+            Vector3 e = b.extents;
+
+            for (int i = 0; i < 8; i++)
+            {
+                Vector3 world = c + new Vector3(
+                    (i & 1) == 0 ? -e.x : e.x,
+                    (i & 2) == 0 ? -e.y : e.y,
+                    (i & 4) == 0 ? -e.z : e.z);
+
+                Vector3 local = t.InverseTransformPoint(world);
+                min = Vector3.Min(min, local);
+                max = Vector3.Max(max, local);
+                hasBounds = true;
+            }
+        }
+
+        if (!hasBounds) return Vector3.zero;
+
+        Vector3 size = max - min;
+        int axis = 0;
+        if (size.y > size[axis]) axis = 1;
+        if (size.z > size[axis]) axis = 2;
+
+        if (size[axis] <= 0.00001f) return Vector3.zero;
+
+        Vector3 center = (min + max) * 0.5f;
+        Vector3 endA = center;
+        Vector3 endB = center;
+        endA[axis] = min[axis];
+        endB[axis] = max[axis];
+
+        Vector3 worldA = t.TransformPoint(endA);
+        Vector3 worldB = t.TransformPoint(endB);
+
+        bool aCloser = Vector3.Distance(worldA, handAnchor.position)
+            <= Vector3.Distance(worldB, handAnchor.position);
+
+        Vector3 stockEnd = aCloser ? endA : endB;
+        Vector3 otherEnd = aCloser ? endB : endA;
+
+        // Чуть внутрь от самого края, чтобы точка вращения была в прикладе
+        Vector3 inward = (otherEnd - stockEnd).normalized
+            * (size[axis] * Mathf.Clamp01(freeAimPivotInset));
+
+        Vector3 pivotLocal = stockEnd + inward;
+
+        // Локальные единицы модели -> метры вдоль её локальных осей
+        return Vector3.Scale(pivotLocal, t.lossyScale);
     }
 
     private bool IsItemInSlot(EquipmentSlot slot, string uniqueId)
@@ -246,5 +333,6 @@ public class PlayerWeaponController : MonoBehaviour
         kick = 0f;
         followReady = false;
         weaponAimWorldRotation = Quaternion.identity;
+        weaponPivotLocal = Vector3.zero;
     }
 }

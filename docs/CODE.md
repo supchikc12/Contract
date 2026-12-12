@@ -635,7 +635,7 @@ Runtime-состояние экземпляра.
   `PlayerMotor.InputEnabled = !open` и закрывает `WeaponModdingUI` при закрытии.
 - `IsOpen` — единая точка проверки для подбора и бара стамины.
 
-### 4.1d `Player/Weapons/PlayerWeaponController.cs` (250 строк)
+### 4.1d `Player/Weapons/PlayerWeaponController.cs` (338 строк)
 
 Берёт оружие в руки из слота экипировки. Клавиша `1` — основное оружие
 (`ItemCategory.Weapon`).
@@ -659,6 +659,10 @@ Runtime-состояние экземпляра.
 - **свободный доворот**: цель поворота — `PlayerCamera.RawAimWorldRotation` (сырое
   направление мыши), а не `TargetHand`. Поэтому оружие уходит вперёд камеры в пределах
   конуса `weaponFreeAimYaw/Pitch`, а камера и голова догоняют уже после конуса;
+- **точка вращения — приклад**: `ComputeFreeAimPivot` находит край модели по самой
+  длинной оси, ближайший к руке, и сдвигает точку внутрь на `freeAimPivotInset = 0.05`.
+  Позиция компенсируется (`pivotWorld - rotation * pivotLocal`), поэтому приклад
+  остаётся на месте, а ствол описывает дугу (0.30 м на 20° у АК);
 - `playerCamera` ищется автоматически (`GetComponent`), если не задан в инспекторе;
 - в `Update` руки очищаются, если предмет пропал из слота (снят/выброшен).
 
@@ -1563,6 +1567,7 @@ trigger: для осмотра/урона нужен `QueryTriggerInteraction.Co
 | Отдача | `WeaponShootingController` | 0.8° вверх + 0.35° вбок × recoil × эффекты |
 | Прочность АК | `WeaponData` | 100 максимум, −0.1 за выстрел, при 0 — клин |
 | Свободный доворот оружия | `PlayerCamera` | конус 20°/10°, только с оружием; в ADS схлопывается |
+| Точка вращения оружия | `PlayerWeaponController` | приклад (авто по bounds модели), inset 5% длины |
 | Инерция камеры | `PlayerCamera.cameraLagSpeed` | 12 (догон прицела), в ADS ×2 |
 | Мин. коллайдер предмета | `ItemPrefabFactory.Create3D` | 5 см по каждой оси (подбор мелких предметов) |
 | Бар стамины (1080p) | `PlayerStaminaBar` | 280×20 px, масштаб 0.8…2.5 от высоты экрана |
