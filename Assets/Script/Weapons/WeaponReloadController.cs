@@ -88,6 +88,7 @@ public class WeaponReloadController : MonoBehaviour
             {
                 if (state.installedMagazine.data != null)
                 {
+                    Debug.LogWarning("ѕерезар€дка: не удалось извлечь магазин Ч нет места в инвентаре.");
                     Cancel();
                     return;
                 }

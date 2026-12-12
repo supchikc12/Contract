@@ -99,7 +99,15 @@ public static class MagazineService
         InventoryManager manager = InventoryManager.Instance;
         ItemStateData data = weaponState.installedMagazine;
 
-        if (manager != null && data.data != null && data.data.modelPrefab2D != null)
+        if (manager == null || data.data == null || data.data.modelPrefab2D == null)
+            return false;
+
+        // »нвентарь может быть закрыт: на врем€ извлечени€ включаем его,
+        // чтобы сетки и €чейки успели инициализироватьс€ (как при подборе).
+        bool wasActive = manager.gameObject.activeSelf;
+        if (!wasActive) manager.gameObject.SetActive(true);
+
+        try
         {
             GameObject obj = Object.Instantiate(data.data.modelPrefab2D, manager.transform);
             ItemInstance item = obj != null ? obj.GetComponent<ItemInstance>() : null;
@@ -122,9 +130,10 @@ public static class MagazineService
             Object.Destroy(obj);
             return false;
         }
-
-        // »нвентар€ нет (недоступен) Ч магазин остаЄтс€ в оружии
-        return false;
+        finally
+        {
+            if (!wasActive) manager.gameObject.SetActive(false);
+        }
     }
 
     // ”станавливает магазин-предмет в оружие; старый Ч в инвентарь.
