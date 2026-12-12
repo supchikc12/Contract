@@ -573,9 +573,9 @@ Runtime-состояние экземпляра.
 - Показывает подсказку `E — подобрать`; при неудаче — «Нет свободного слота или контейнера».
 - Подсказка создаётся в рантайме на отдельном Canvas (`ScreenSpaceOverlay`, sorting order 100).
 
-### 4.1b `Player/Movement/PlayerCamera.cs` (290 строк)
+### 4.1b `Player/Movement/PlayerCamera.cs` (315 строк)
 
-Часть Squad-механики: **оружие и голова модели — «цель» (мгновенно), камера — с инерцией**.
+Часть Squad-механики: каскад **оружие → голова модели → тело**, камера — с инерцией.
 
 - Камера живёт под `Player/CameraRig`, а не под `GG/Head`: позиция каждый `LateUpdate`
   берётся из `head.position`, а поворот плавно догоняет `head.rotation`
@@ -583,6 +583,9 @@ Runtime-состояние экземпляра.
 - `GG/Head` — это прицел (yaw/pitch мыши), иерархия: `TargetHand` теперь под `Head`
   (оружие следует и по вертикали).
 - Остальное: мышь, `headYawLimit`, доворот тела (`bodyAlignSpeed`), присед, шаговая тряска.
+- **Каскад прицела**: оружие в руках следует за прицелом с инерцией (`PlayerWeaponController`),
+  голова модели подключается после мёртвой зоны (`PlayerProceduralBody`), тело — после
+  `bodyAlignThreshold` и (опционально) только в движении (`bodyAlignOnlyWhenMoving`).
 - **ADS**: `SetAiming(true)` плавно меняет FOV камеры на `adsFieldOfView = 45` (скорость `adsFovSpeed = 8`).
 - **Отдача**: `AddRecoil(pitch, yaw)` добавляет смещение к прицелу (`recoilPitch/recoilYaw`),
   затухает со скоростью `recoilRecovery = 8`; клампы ±25°.
@@ -591,8 +594,9 @@ Runtime-состояние экземпляра.
 
 Поля: `head`, `body`, `motor`, `sensitivity` (0.1–9), `yRotationLimit` (0–90),
 `headYawLimit` (5–120, по умолчанию 60), `bodyAlignSpeed = 240` (°/с, 0 = выключить),
-`bobFrequency`, `bobAmount`, `bobSmoothing`, `bobSharpness`, `landShakeStrength`,
-`jumpShakeStrength`, `impactDistance`, `impactRecovery`.
+`bodyAlignThreshold = 25` (0–120, с какого угла подключается тело),
+`bodyAlignOnlyWhenMoving = true`, `bobFrequency`, `bobAmount`, `bobSmoothing`,
+`bobSharpness`, `landShakeStrength`, `jumpShakeStrength`, `impactDistance`, `impactRecovery`.
 
 | Метод | Назначение |
 |---|---|
@@ -600,8 +604,9 @@ Runtime-состояние экземпляра.
 | `OnEnable/OnDisable` | подписка/отписка на `PlayerMotor.Jumped` и `Landed` |
 | `Update` | при `InputEnabled` — `CameraLook`; при открытом инвентаре мышь не крутит камеру |
 | `LateUpdate` | `AlignBodyToView`, `UpdateCameraHeight`, `UpdateCameraBob` |
-| `CameraLook` | pitch — только `head.localRotation`; yaw — сначала голова, после `headYawLimit` тело догоняет |
-| `AlignBodyToView` | плавный доворот тела и компенсация угла головы |
+| `CameraLook` | pitch — только `head.localRotation`; yaw — сначала голова, после `headYawLimit` тело подхватывает остаток |
+| `ApplyHeadRotation` | единая запись yaw/pitch (с отдачей) в `head.localRotation` |
+| `AlignBodyToView` | плавный доворот тела после `bodyAlignThreshold`; только в движении, если `bodyAlignOnlyWhenMoving` |
 | `UpdateCameraHeight` | высота камеры следует за сжатием капсулы (`CurrentHeight / StandHeight`) |
 | `UpdateCameraBob` | шаговая тряска, толчки от прыжка/приземления, возврат камеры |
 
@@ -1282,7 +1287,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 - Цвет: красный → зелёный по проценту; серый `[LOCK]`, когда `SprintBlocked`.
 - `GUIStyle` кэшируется по размеру шрифта.
 
-### 4.22 `Player/Body/PlayerProceduralBody.cs` (333 строки)
+### 4.22 `Player/Body/PlayerProceduralBody.cs` (369 строк)
 
 Анимирует готовую модель игрока, которая лежит в сцене: `Player/VisualBody`.
 Скрипт ничего не создаёт и не удаляет — только вращает сохранённые в сцене части.
@@ -1309,9 +1314,11 @@ Editor-only сборщик тестовой площадки: ассеты эф�
   part.rotation * Inverse(partRestWorld) * boneRestWorld`.
 - Соответствие костей: `spine.001` ← `UpperBody`, `thigh.L/R` ← бёдра, `shin.L/R` ← колени,
   `foot.L/R` ← стопы, `upper_arm.L/R` ← плечи, `forearm.L/R` ← локти.
-- Имитация Squad: пока оружие в руках (`PlayerWeaponController.IsInHands`), кость шеи
-  `spine.004` доворачивается к прицелу (`yaw`/`pitch` из `GG/Head`, клампы ±60°)
-  в `ApplyAimHead` — модель смотрит туда же, куда оружие, даже если тело ещё не довернулось.
+- Каскад прицела (имитация Squad): пока оружие в руках (`PlayerWeaponController.IsInHands`),
+  кость шеи `spine.004` доворачивается к прицелу (`yaw`/`pitch` из `GG/Head`) в `ApplyAimHead`
+  с мёртвой зоной (`headAimDeadZoneYaw/Pitch = 4/3°`), лимитами (`headAimYawLimit/PitchLimit = 60°`)
+  и сглаживанием (`headAimSpeed = 8`). Сначала двигается оружие, затем голова модели,
+  затем тело (`PlayerCamera.bodyAlignThreshold`).
 - Гибридный режим: `syncRigFromModel = true` и наличие `Animator` на `modelRoot` включают
   ведение рига от модели: `Update` не вращает части, а `LateUpdate` переносит позу костей
   на части рига (`part.rotation = bone.rotation * Inverse(boneRestWorld) * partRestWorld`),
@@ -1524,6 +1531,9 @@ trigger: для осмотра/урона нужен `QueryTriggerInteraction.Co
 | Coyote time / буфер прыжка | `PlayerMotor` | 0.12 / 0.1 с |
 | Поворот головы | `PlayerCamera` | pitch ±88°, yaw ±60° до подключения тела |
 | Доворот тела к камере | `PlayerCamera.bodyAlignSpeed` | 240 °/с |
+| Порог доворота тела | `PlayerCamera.bodyAlignThreshold` | 25° (после него подключается тело) |
+| Тело в движении | `PlayerCamera.bodyAlignOnlyWhenMoving` | true — стоя тело не доворачивается (кроме предела головы) |
+| Голова модели | `PlayerProceduralBody` | мёртвая зона 4°/3°, лимит 60°, скорость 8 |
 | Стамина | `PlayerStamina` | 100 макс, реген 12/с, пауза 0.8 с, бег −15/с, перевес −10/с, прыжок −15, порог 12% |
 | Шаговая тряска | `PlayerCamera` | частота 12, амплитуда 0.045 м, сглаживание 20, резкость 0.35 |
 | Прыжок/приземление | `PlayerMotor`, `PlayerCamera` | мин. падение 3 м/с; подброс 0.25, посадка 0.6, сдвиг 0.08 м, затухание 9 |

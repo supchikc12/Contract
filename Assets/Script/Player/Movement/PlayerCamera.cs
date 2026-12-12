@@ -21,6 +21,13 @@ public class PlayerCamera : MonoBehaviour
     [Header("Доворот тела")]
     [SerializeField] private float bodyAlignSpeed = 240f; // градусов/сек; 0 = выключить
 
+    [Tooltip("С какого угла доворота головы подключается тело, градусы")]
+    [Range(0f, 120f)]
+    [SerializeField] private float bodyAlignThreshold = 25f;
+
+    [Tooltip("Доворачивать тело только при движении")]
+    [SerializeField] private bool bodyAlignOnlyWhenMoving = true;
+
     [Header("Инерция камеры")]
     [Tooltip("Скорость догона камеры за прицелом; больше — жёстче")]
     [SerializeField] private float cameraLagSpeed = 12f;
@@ -204,7 +211,8 @@ public class PlayerCamera : MonoBehaviour
         float mouseX = Input.GetAxis(MouseXAxis) * sensitivity;
         float mouseY = Input.GetAxis(MouseYAxis) * sensitivity;
 
-        // Горизонталь: сначала голова, тело подключается после headYawLimit.
+        // Горизонталь: сначала голова; если она упёрлась в предел — тело
+        // подхватывает остаток. Плавный доворот тела — в AlignBodyToView.
         rotation.x += mouseX;
 
         if (rotation.x > headYawLimit)
@@ -220,25 +228,41 @@ public class PlayerCamera : MonoBehaviour
             rotation.x = -headYawLimit;
         }
 
-        // Вертикаль: только голова.
+        // Вертикаль: крутится только голова.
         rotation.y -= mouseY;
         rotation.y = Mathf.Clamp(rotation.y, -yRotationLimit, yRotationLimit);
 
-        head.localRotation = Quaternion.Euler(rotation.y + recoilPitch, rotation.x + recoilYaw, 0f);
+        ApplyHeadRotation();
     }
 
+    private void ApplyHeadRotation()
+    {
+        if (head == null) return;
+
+        head.localRotation = Quaternion.Euler(
+            rotation.y + recoilPitch, rotation.x + recoilYaw, 0f);
+    }
+
+    // Тело догоняет прицел последним: только после порога bodyAlignThreshold
+    // и (опционально) только во время движения.
     private void AlignBodyToView()
     {
-        if (!motor.IsMoving || bodyAlignSpeed <= 0f) return;
+        if (body == null || bodyAlignSpeed <= 0f) return;
 
-        // Тело плавно доворачивается, голова компенсирует поворот.
+        if (bodyAlignOnlyWhenMoving && (motor == null || !motor.IsMoving)) return;
+
+        float threshold = Mathf.Max(0f, bodyAlignThreshold);
+        float excess = rotation.x - Mathf.Clamp(rotation.x, -threshold, threshold);
+
+        if (Mathf.Abs(excess) <= 0.001f) return;
+
+        // Доворачиваем тело плавно; остаток угла остаётся голове.
         float maxStep = bodyAlignSpeed * Time.deltaTime;
-        float step = Mathf.Clamp(rotation.x, -maxStep, maxStep);
-        if (Mathf.Abs(step) <= 0.001f) return;
+        float step = Mathf.Clamp(excess, -maxStep, maxStep);
 
         body.Rotate(0f, step, 0f);
         rotation.x -= step;
-        head.localRotation = Quaternion.Euler(rotation.y + recoilPitch, rotation.x + recoilYaw, 0f);
+        ApplyHeadRotation();
     }
 
     private void UpdateCameraHeight()

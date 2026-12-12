@@ -32,6 +32,17 @@ public class PlayerProceduralBody : MonoBehaviour
     [SerializeField] private PlayerCamera playerCamera;
     [SerializeField] private PlayerWeaponController weaponController;
 
+    [Header("Доворот головы к прицелу (каскад оружие -> голова -> тело)")]
+    [Tooltip("Насколько градусов прицел должен уйти, прежде чем голова начнёт поворачиваться")]
+    [SerializeField] private float headAimDeadZoneYaw = 4f;
+    [SerializeField] private float headAimDeadZonePitch = 3f;
+    [Tooltip("Максимальный доворот головы по горизонтали")]
+    [SerializeField] private float headAimYawLimit = 60f;
+    [Tooltip("Максимальный доворот головы по вертикали")]
+    [SerializeField] private float headAimPitchLimit = 60f;
+    [Tooltip("Скорость догона головы за прицелом")]
+    [SerializeField] private float headAimSpeed = 8f;
+
     [Header("Анимация")]
     [SerializeField] private float walkSwing = 24f;       // Амплитуда шага на ходьбе, градусы
     [SerializeField] private float runSwing = 42f;        // Амплитуда на бегу
@@ -72,6 +83,8 @@ public class PlayerProceduralBody : MonoBehaviour
 
     private Animator modelAnimator;
     private Transform aimNeck;
+    private float headYawOffset;
+    private float headPitchOffset;
 
     private void Awake()
     {
@@ -201,25 +214,48 @@ public class PlayerProceduralBody : MonoBehaviour
     }
 
     // Голова модели смотрит туда же, куда оружие (пока оно в руках),
-    // даже если тело ещё не довернулось.
+    // но с мёртвой зоной и задержкой: сначала двигается оружие,
+    // затем голова, и только потом тело (порог и скорость — в PlayerCamera).
     private void ApplyAimHead()
     {
         if (aimNeck == null || playerCamera == null || weaponController == null) return;
-        if (!weaponController.IsInHands) return;
+
+        if (!weaponController.IsInHands)
+        {
+            headYawOffset = 0f;
+            headPitchOffset = 0f;
+            return;
+        }
 
         Transform aim = playerCamera.Head;
         if (aim == null) return;
 
         Vector3 euler = aim.localEulerAngles;
-        float yaw = Mathf.Clamp(Mathf.DeltaAngle(0f, euler.y), -60f, 60f);
-        float pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, euler.x), -60f, 60f);
+        float yaw = Mathf.Clamp(Mathf.DeltaAngle(0f, euler.y), -headAimYawLimit, headAimYawLimit);
+        float pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, euler.x), -headAimPitchLimit, headAimPitchLimit);
 
-        if (Mathf.Abs(yaw) < 0.01f && Mathf.Abs(pitch) < 0.01f) return;
+        float targetYaw = ApplyDeadZone(yaw, headAimDeadZoneYaw);
+        float targetPitch = ApplyDeadZone(pitch, headAimDeadZonePitch);
 
-        Quaternion offset = Quaternion.AngleAxis(yaw, Vector3.up)
-            * Quaternion.AngleAxis(pitch, Vector3.right);
+        float t = 1f - Mathf.Exp(-headAimSpeed * Time.deltaTime);
+        headYawOffset = Mathf.Lerp(headYawOffset, targetYaw, t);
+        headPitchOffset = Mathf.Lerp(headPitchOffset, targetPitch, t);
+
+        if (Mathf.Abs(headYawOffset) < 0.01f && Mathf.Abs(headPitchOffset) < 0.01f) return;
+
+        Quaternion offset = Quaternion.AngleAxis(headYawOffset, Vector3.up)
+            * Quaternion.AngleAxis(headPitchOffset, Vector3.right);
 
         aimNeck.rotation = offset * aimNeck.rotation;
+    }
+
+    // Внутри мёртвой зоны голова не двигается — двигается только оружие
+    private static float ApplyDeadZone(float value, float deadZone)
+    {
+        if (deadZone <= 0f) return value;
+        if (value > deadZone) return value - deadZone;
+        if (value < -deadZone) return value + deadZone;
+        return 0f;
     }
 
     private void SyncPose()
