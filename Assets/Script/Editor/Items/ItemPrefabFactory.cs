@@ -167,7 +167,17 @@ public static class ItemPrefabFactory
         {
             // Поворот и масштаб источника уже перенесены на корень предмета,
             // поэтому локальные границы меша совпадают с габаритами в мире.
-            box.size = targetFilter.sharedMesh.bounds.size;
+            Vector3 size = targetFilter.sharedMesh.bounds.size;
+
+            // Минимальный размер коллайдера в мире (5 см по оси): мелкие предметы
+            // должны комфортно подбираться прицелом, визуал при этом не меняется.
+            const float MinWorldSize = 0.05f;
+            size = new Vector3(
+                Mathf.Max(size.x, MinWorldSize / bakeScale.x),
+                Mathf.Max(size.y, MinWorldSize / bakeScale.y),
+                Mathf.Max(size.z, MinWorldSize / bakeScale.z));
+
+            box.size = size;
             box.center = targetFilter.sharedMesh.bounds.center;
         }
 

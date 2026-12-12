@@ -90,11 +90,11 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 8154957687562883361, guid: 834fd38242323a44a9cac7449aac6a6d, type: 3}
       propertyPath: m_Size.x
-      value: 0.0001135
+      value: 0.0005
       objectReference: {fileID: 0}
     - target: {fileID: 8154957687562883361, guid: 834fd38242323a44a9cac7449aac6a6d, type: 3}
       propertyPath: m_Size.y
-      value: 0.0001135
+      value: 0.0005000001
       objectReference: {fileID: 0}
     - target: {fileID: 8154957687562883361, guid: 834fd38242323a44a9cac7449aac6a6d, type: 3}
       propertyPath: m_Size.z

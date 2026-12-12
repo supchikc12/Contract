@@ -1070,7 +1070,7 @@ void Execute(ItemInstance item);
 «Открыть мастер создания предмета». Сама сборка вынесена в `ItemPrefabFactory`, чтобы инспектор
 не занимался файлами и префабами.
 
-### 4.19a `Editor/Items/ItemPrefabFactory.cs` (435 строк)
+### 4.19a `Editor/Items/ItemPrefabFactory.cs` (447 строк)
 
 Единая фабрика prefabs. Используется инспектором и мастером.
 
@@ -1087,7 +1087,8 @@ void Execute(ItemInstance item);
 - `Create3D`:
   - `Item3DTemplate`;
   - меш и материалы из `ItemData.sourceModel3D`;
-  - `BoxCollider` по `bounds`;
+  - `BoxCollider` по `bounds`; минимальный размер в мире — **5 см по каждой оси**
+    (мелкие предметы вроде патрона комфортно подбираются прицелом, визуал не меняется);
   - `Rigidbody` с массой из `weight` и `FreezeRotation`;
   - слой 8 (`Item`);
   - `ItemState.data`, `childrenUI = modelPrefab2D`, `currentDurability = maxDurability`.
@@ -1509,6 +1510,7 @@ trigger: для осмотра/урона нужен `QueryTriggerInteraction.Co
 | Пуля | `Projectile`, `WeaponShootingController` | скорость 700 м/с, разброс 2°/Accuracy, время жизни 5 с |
 | Перезарядка | `WeaponData` | извлечение 1.2 с, вставка 1.5 с (делятся на ReloadSpeed) |
 | Инерция камеры | `PlayerCamera.cameraLagSpeed` | 12 (догон прицела); голова модели — до ±60° |
+| Мин. коллайдер предмета | `ItemPrefabFactory.Create3D` | 5 см по каждой оси (подбор мелких предметов) |
 | Бар стамины (1080p) | `PlayerStaminaBar` | 280×20 px, масштаб 0.8…2.5 от высоты экрана |
 
 Размер предмета: `size = (высота, ширина)`. То есть `size.x` — количество строк,
