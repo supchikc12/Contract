@@ -22,7 +22,7 @@ MonoBehaviour:
   weight: 0.02
   maxStackSize: 60
   maxDurability: 100
-  sourceModel3D: {fileID: 1217122362096056209, guid: 723055078ed0c47418df062a010937cd, type: 3}
+  sourceModel3D: {fileID: 919132149155446097, guid: cb11f670dff0c144eaf9217771ce1fb9, type: 3}
   modelPrefab3D: {fileID: 2687680152848638678, guid: 361fb0f3b8379dd4e880ec6694e86bec, type: 3}
   modelPrefab2D: {fileID: 9209545556252576108, guid: 86c86bbbef98e6b40bf645218d7bb26f, type: 3}
   caliber: 7.62x39
