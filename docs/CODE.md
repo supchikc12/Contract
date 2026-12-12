@@ -74,14 +74,14 @@ ItemCreationWizard (Editor: мастер создания предмета)
 
 | Файл | Класс(ы) | Смысл | Зона ответственности |
 |---|---|---|---|
-| `Editor/ItemPrefabGenerator.cs` | `ItemPrefabGenerator` | инспектор данных предмета | кнопка генерации и валидация; сама сборка в `ItemPrefabFactory` |
-| `Editor/ItemPrefabFactory.cs` | `ItemPrefabFactory`, `PrefabOverwriteMode` | единая сборка prefabs | 2D→3D, контейнерная панель, слои, физика, ссылки |
-| `Editor/ItemPrefabPaths.cs` | `ItemPrefabPaths` | пути и имена | папки по типу, `prefabName`, `EnsureFolder` |
-| `Editor/ItemCreationWizard.cs` | `ItemCreationWizard`, `ItemCreationType` | мастер создания | данные, сетка, prefabs и режим перезаписи в одном окне |
-| `Editor/LowPolyPlayerInstaller.cs` | `LowPolyPlayerInstaller` | установка модели игрока | встраивает skinned-модель, выравнивает по ригу, прячет примитивы |
-| `Editor/WeaponTargetsBuilder.cs` | `WeaponTargetsBuilder` | тестовые мишени | префаб мишени и площадка `TEST_WeaponTargets` |
-| `Editor/ItemIconRenderer.cs` | `ItemIconRenderer` | иконки из 3D-модели | рендер PNG с прозрачным фоном в `Textures/Items/...` |
-| `Editor/WeaponModSceneSetup.cs` | `WeaponModSceneSetup` | настройка тестовой сцены | Editor-only: слот разгрузки, окно модификации, расстановка заглушек |
+| `Editor/Items/ItemPrefabGenerator.cs` | `ItemPrefabGenerator` | инспектор данных предмета | кнопка генерации и валидация; сама сборка в `ItemPrefabFactory` |
+| `Editor/Items/ItemPrefabFactory.cs` | `ItemPrefabFactory`, `PrefabOverwriteMode` | единая сборка prefabs | 2D→3D, контейнерная панель, слои, физика, ссылки |
+| `Editor/Items/ItemPrefabPaths.cs` | `ItemPrefabPaths` | пути и имена | папки по типу, `prefabName`, `EnsureFolder` |
+| `Editor/Items/ItemCreationWizard.cs` | `ItemCreationWizard`, `ItemCreationType` | мастер создания | данные, сетка, prefabs и режим перезаписи в одном окне |
+| `Editor/Player/LowPolyPlayerInstaller.cs` | `LowPolyPlayerInstaller` | установка модели игрока | встраивает skinned-модель, выравнивает по ригу, прячет примитивы |
+| `Editor/Scenes/WeaponTargetsBuilder.cs` | `WeaponTargetsBuilder` | тестовые мишени | префаб мишени и площадка `TEST_WeaponTargets` |
+| `Editor/Items/ItemIconRenderer.cs` | `ItemIconRenderer` | иконки из 3D-модели | рендер PNG с прозрачным фоном в `Textures/Items/...` |
+| `Editor/Scenes/WeaponModSceneSetup.cs` | `WeaponModSceneSetup` | настройка тестовой сцены | Editor-only: слот разгрузки, окно модификации, расстановка заглушек |
 | `Inventory/ContextMenu/ContextMenuUI.cs` | `ContextMenuUI` | ПКМ-меню предмета | показ, позиционирование, кнопки действий |
 | `Inventory/ContextMenu/IItemAction.cs` | `IItemAction` | контракт действия меню | `ActionName`, `CanExecute`, `Execute` |
 | `Inventory/ContextMenu/IInventoryClickHandler.cs` | `IInventoryClickHandler` | контракт кликов по предмету | ЛКМ/ПКМ-события для `ItemInstance` |
@@ -97,7 +97,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `Inventory/Equipment/EquipmentSlot.cs` | `EquipmentSlot` | слот экипировки | визуал слота, экипировка/снятие, drag из слота, подпись |
 | `Inventory/Equipment/EquipmentSlotData.cs` | `EquipmentSlotData` | конфиг слота | категория, иконка, позиция, размер, подпись |
 | `Inventory/Equipment/EquipmentSlotsManager.cs` | `EquipmentSlotsManager` | создание слотов | инстанс `slotPrefab` по списку `slotDatas` |
-| `Inventory/Items/ItemCategory.cs` | `ItemCategory` | категории предметов | битовая маска категорий |
+| `Inventory/Items/ItemData/ItemCategory.cs` | `ItemCategory` | категории предметов | битовая маска категорий |
 | `Inventory/Items/ItemData/ItemData.cs` | `ItemData` | базовый ассет предмета | id, имя, иконка, категория, размер, вес, стак, прочность, 2D/3D-префабы |
 | `Inventory/Items/ItemData/EquippableData.cs` | `EquippableData` | база надеваемых предметов | слот экипировки, позиция на модели |
 | `Inventory/Items/ItemData/WeaponData.cs` | `WeaponData` | данные оружия | класс оружия, урон, темп, калибр, слоты модов |
@@ -127,32 +127,32 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `Inventory/UI/ScrollRectNoDrag.cs` | `ScrollRectNoDrag` | прокрутка без drag контента | колесо мыши, запрет перетаскивания содержимого |
 | `Inventory/UI/UIDragHandler.cs` | `UIDragHandler` | перемещение окна | двигает панель контейнера за заголовок |
 | `Inventory/UI/EffectsHUD.cs` | `EffectsHUD` | состояние игрока | известные эффекты, лечение по частям, прогресс использования |
-| `Player/PlayerMotor.cs` | `PlayerMotor` | движение игрока | WASD, бег, присед, прыжок, гравитация, `CharacterController.Move` |
-| `Player/PlayerCamera.cs` | `PlayerCamera` | обзор и камера | мышь, голова/тело, наклон, шаговая тряска, прыжок/приземление |
-| `Player/PlayerInventoryToggle.cs` | `PlayerInventoryToggle` | окно инвентаря | `I`, курсор, блокировка ввода движения, закрытие окна модификаций |
-| `Player/PlayerWeaponController.cs` | `PlayerWeaponController` | оружие в руках | клавиша `1`: модель из слота на `GG/TargetHand` и обратно |
+| `Player/Movement/PlayerMotor.cs` | `PlayerMotor` | движение игрока | WASD, бег, присед, прыжок, гравитация, `CharacterController.Move` |
+| `Player/Movement/PlayerCamera.cs` | `PlayerCamera` | обзор и камера | мышь, голова/тело, наклон, шаговая тряска, прыжок/приземление |
+| `Player/Interaction/PlayerInventoryToggle.cs` | `PlayerInventoryToggle` | окно инвентаря | `I`, курсор, блокировка ввода движения, закрытие окна модификаций |
+| `Player/Weapons/PlayerWeaponController.cs` | `PlayerWeaponController` | оружие в руках | клавиша `1`: модель из слота на `GG/TargetHand` и обратно |
 | `Weapons/WeaponShootingController.cs` | `WeaponShootingController` | стрельба | ЛКМ, темп `fireRate`, разброс, полуавто/авто (`B`) |
 | `Weapons/Projectile.cs` | `Projectile` | пуля | полёт со sweep-проверкой, урон частям тела |
 | `Weapons/WeaponReloadController.cs` | `WeaponReloadController` | перезарядка | две стадии: извлечь/вставить, прерывания |
-| `Player/PlayerPickupController.cs` | `PlayerPickupController` | подбор предметов | raycast из камеры, клавиша `E`, подсказка |
+| `Player/Interaction/PlayerPickupController.cs` | `PlayerPickupController` | подбор предметов | raycast из камеры, клавиша `E`, подсказка |
 | `Player/Health/BodyPartType.cs` | `BodyPartType` | зоны тела | enum из 16 зон: голова, шея, торс, таз, конечности |
 | `Player/Health/PlayerHealth.cs` | `PlayerHealth`, `BodyPartState` | здоровье игрока | хп всех зон, урон/лечение/сброс, события; не знает о модели |
 | `Player/Health/BodyPartHealth.cs` | `BodyPartHealth` | маркер части тела | связывает коллайдер с зоной в `PlayerHealth`; хп не хранит |
 | `Player/Health/BodyPartInspectionUI.cs` | `BodyPartInspectionUI` | осмотр тела | `F1`, список зон, часть под прицелом; временная заглушка |
-| `Effects/StatType.cs` | `StatType` | статы эффектов | enum характеристик, на которые влияют модификаторы |
-| `Effects/StatModifier.cs` | `StatModifier`, `Mode` | модификатор стата | `Add`/`Multiply`, значение |
-| `Effects/EffectDefinition.cs` | `EffectDefinition`, `StackPolicy` | ассет эффекта | id, имя, длительность, стаки, цели, видимость, теги, модификаторы |
-| `Effects/EffectTargetMask.cs` | `EffectTargetMask` | маска целей | части тела, персонаж, оружие, предмет, контейнер |
-| `Effects/EffectVisibility.cs` | `EffectVisibility` | видимость эффекта | `InspectTarget`, `VisibleOnApply`, `Symptom`, `KnownFromItem` |
-| `Effects/EffectTag.cs` | `EffectTag` | теги эффектов | кровотечение, ожог, яд, перелом, боль, бафф, дебафф |
-| `Effects/EffectReceiver.cs` | `EffectReceiver` | активные эффекты цели | Apply/Remove, длительность, стаки, `GetValue`, обнаружение |
-| `Effects/CharacterEffectAggregator.cs` | `CharacterEffectAggregator` | агрегатор персонажа | персонаж + части тела + надетые предметы, `MoveSpeed` и др. |
-| `Effects/EffectZone.cs` | `EffectZone` | триггер-зоны | эффект на персонажа или часть тела при входе/выходе |
-| `Effects/EffectDatabase.cs` | `EffectDatabase` | база эффектов | поиск `EffectDefinition` по id для сохранения |
-| `Effects/EffectSaveController.cs` | `EffectSaveController` | сохранение эффектов | JSON, `F8` сохранить, `F9` загрузить |
-| `Effects/WeaponEffectAggregator.cs` | `WeaponEffectAggregator` | агрегатор оружия | эффекты оружия + глобальные эффекты персонажа |
-| `Editor/EffectDefinitionEditor.cs` | `EffectDefinitionEditor` | инспектор эффекта | кнопки «Редактировать в мастере» и «Создать новый эффект» |
-| `Editor/EffectsTestSceneBuilder.cs` | `EffectsTestSceneBuilder` | тестовая площадка эффектов | ассеты, зоны, расходники, БД и `TEST_Effects` в сцене |
+| `Effects/Core/StatType.cs` | `StatType` | статы эффектов | enum характеристик, на которые влияют модификаторы |
+| `Effects/Core/StatModifier.cs` | `StatModifier`, `Mode` | модификатор стата | `Add`/`Multiply`, значение |
+| `Effects/Core/EffectDefinition.cs` | `EffectDefinition`, `StackPolicy` | ассет эффекта | id, имя, длительность, стаки, цели, видимость, теги, модификаторы |
+| `Effects/Core/EffectTargetMask.cs` | `EffectTargetMask` | маска целей | части тела, персонаж, оружие, предмет, контейнер |
+| `Effects/Core/EffectVisibility.cs` | `EffectVisibility` | видимость эффекта | `InspectTarget`, `VisibleOnApply`, `Symptom`, `KnownFromItem` |
+| `Effects/Core/EffectTag.cs` | `EffectTag` | теги эффектов | кровотечение, ожог, яд, перелом, боль, бафф, дебафф |
+| `Effects/Runtime/EffectReceiver.cs` | `EffectReceiver` | активные эффекты цели | Apply/Remove, длительность, стаки, `GetValue`, обнаружение |
+| `Effects/Runtime/CharacterEffectAggregator.cs` | `CharacterEffectAggregator` | агрегатор персонажа | персонаж + части тела + надетые предметы, `MoveSpeed` и др. |
+| `Effects/Runtime/EffectZone.cs` | `EffectZone` | триггер-зоны | эффект на персонажа или часть тела при входе/выходе |
+| `Effects/Runtime/EffectDatabase.cs` | `EffectDatabase` | база эффектов | поиск `EffectDefinition` по id для сохранения |
+| `Effects/Runtime/EffectSaveController.cs` | `EffectSaveController` | сохранение эффектов | JSON, `F8` сохранить, `F9` загрузить |
+| `Effects/Runtime/WeaponEffectAggregator.cs` | `WeaponEffectAggregator` | агрегатор оружия | эффекты оружия + глобальные эффекты персонажа |
+| `Editor/Effects/EffectDefinitionEditor.cs` | `EffectDefinitionEditor` | инспектор эффекта | кнопки «Редактировать в мастере» и «Создать новый эффект» |
+| `Editor/Scenes/EffectsTestSceneBuilder.cs` | `EffectsTestSceneBuilder` | тестовая площадка эффектов | ассеты, зоны, расходники, БД и `TEST_Effects` в сцене |
 
 Границы, которые нельзя размывать:
 
@@ -219,7 +219,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 `AK-47 → WeaponData`, `Backpack → BackpackData`, `Razgruzka → RigData`.
 Сетки вынесены в `Assets/Data/Grids/BackpackGrid.asset` и `RazgruzkaGrid.asset`.
 
-### 2.2 `ItemCategory` — `Inventory/Items/ItemCategory.cs`
+### 2.2 `ItemCategory` — `Inventory/Items/ItemData/ItemCategory.cs`
 
 `[System.Flags]`, значения: `None=0`, `Weapon=1<<0`, `LightWeapon=1<<1`, `SecondaryWeapons=1<<2`,
 `Helmet=1<<3`, `Armor=1<<4`, `Container=1<<5`, `Food=1<<6`, `Medicine=1<<7`, `Backpack=1<<8`,
@@ -468,11 +468,11 @@ Runtime-состояние экземпляра.
 
 | Файл | Классы | Раздел |
 |---|---|---|
-| `Player/PlayerMotor.cs` | `PlayerMotor` | 4.1 |
-| `Player/PlayerPickupController.cs` | `PlayerPickupController` | 4.1a |
-| `Player/PlayerCamera.cs` | `PlayerCamera` | 4.1b |
-| `Player/PlayerInventoryToggle.cs` | `PlayerInventoryToggle` | 4.1c |
-| `Player/PlayerWeaponController.cs` | `PlayerWeaponController` | 4.1d |
+| `Player/Movement/PlayerMotor.cs` | `PlayerMotor` | 4.1 |
+| `Player/Interaction/PlayerPickupController.cs` | `PlayerPickupController` | 4.1a |
+| `Player/Movement/PlayerCamera.cs` | `PlayerCamera` | 4.1b |
+| `Player/Interaction/PlayerInventoryToggle.cs` | `PlayerInventoryToggle` | 4.1c |
+| `Player/Weapons/PlayerWeaponController.cs` | `PlayerWeaponController` | 4.1d |
 | `Weapons/WeaponShootingController.cs` | `WeaponShootingController` | 4.1e |
 | `Weapons/Projectile.cs` | `Projectile` | 4.1f |
 | `Weapons/WeaponReloadController.cs` | `WeaponReloadController` | 4.1g |
@@ -493,7 +493,7 @@ Runtime-состояние экземпляра.
 | `Inventory/Items/ItemView.cs` | `ItemView` | 4.8 |
 | `Inventory/Items/ItemState.cs` | `ItemState`, `ItemStateData` | 2.3 |
 | `Inventory/Items/ItemData/ItemData.cs` | `ItemData` | 2.1 |
-| `Inventory/Items/ItemCategory.cs` | `ItemCategory` | 2.2 |
+| `Inventory/Items/ItemData/ItemCategory.cs` | `ItemCategory` | 2.2 |
 | `Inventory/Equipment/EquipmentSlot.cs` | `EquipmentSlot` | 4.9 |
 | `Inventory/Equipment/EquipmentSlotData.cs` | `EquipmentSlotData` | 4.10 |
 | `Inventory/Equipment/EquipmentSlotsManager.cs` | `EquipmentSlotsManager` | 4.11 |
@@ -504,38 +504,38 @@ Runtime-состояние экземпляра.
 | `Inventory/UI/ContainerSizeHandler.cs` | `ContainerSizeHandler` | 4.16 |
 | `Inventory/UI/ScrollRectNoDrag.cs` | `ScrollRectNoDrag` | 4.17 |
 | `Inventory/UI/UIDragHandler.cs` | `UIDragHandler` | 4.18 |
-| `Editor/ItemPrefabGenerator.cs` | `ItemPrefabGenerator` | 4.19 |
-| `Editor/ItemPrefabFactory.cs` | `ItemPrefabFactory`, `PrefabOverwriteMode` | 4.19a |
-| `Editor/ItemPrefabPaths.cs` | `ItemPrefabPaths` | 4.19b |
-| `Editor/ItemCreationWizard.cs` | `ItemCreationWizard`, `ItemCreationType` | 4.19c |
-| `Editor/EffectDefinitionEditor.cs` | `EffectDefinitionEditor` | 4.19f |
-| `Editor/EffectsTestSceneBuilder.cs` | `EffectsTestSceneBuilder` | 4.19g |
-| `Editor/LowPolyPlayerInstaller.cs` | `LowPolyPlayerInstaller` | 4.19h |
-| `Editor/ItemIconRenderer.cs` | `ItemIconRenderer` | 4.19i |
-| `Editor/WeaponTargetsBuilder.cs` | `WeaponTargetsBuilder` | 4.19j |
-| `Effects/EffectTargetMask.cs` | `EffectTargetMask` | 4.27 |
-| `Effects/EffectVisibility.cs` | `EffectVisibility` | 4.27 |
-| `Effects/EffectTag.cs` | `EffectTag` | 4.27 |
-| `Effects/EffectTargets.cs` | `EffectTargets` | 4.27 |
-| `Effects/IEffectTarget.cs` | `IEffectTarget` | 4.27 |
-| `Effects/ActiveEffect.cs` | `ActiveEffect` | 4.27 |
-| `Effects/EffectReceiver.cs` | `EffectReceiver` | 4.27 |
-| `Effects/CharacterEffectAggregator.cs` | `CharacterEffectAggregator` | 4.27 |
-| `Editor/ContainerGridPacker.cs` | `ContainerGridPacker` | 4.19e |
-| `Editor/WeaponModSceneSetup.cs` | `WeaponModSceneSetup` | 4.19d |
-| `Player/PlayerStamina.cs` | `PlayerStamina` | 4.20 |
-| `Player/PlayerStaminaBar.cs` | `PlayerStaminaBar` | 4.21 |
-| `Player/PlayerProceduralBody.cs` | `PlayerProceduralBody` | 4.22 |
-| `Player/PlayerAnimationDriver.cs` | `PlayerAnimationDriver` | 4.22a |
+| `Editor/Items/ItemPrefabGenerator.cs` | `ItemPrefabGenerator` | 4.19 |
+| `Editor/Items/ItemPrefabFactory.cs` | `ItemPrefabFactory`, `PrefabOverwriteMode` | 4.19a |
+| `Editor/Items/ItemPrefabPaths.cs` | `ItemPrefabPaths` | 4.19b |
+| `Editor/Items/ItemCreationWizard.cs` | `ItemCreationWizard`, `ItemCreationType` | 4.19c |
+| `Editor/Effects/EffectDefinitionEditor.cs` | `EffectDefinitionEditor` | 4.19f |
+| `Editor/Scenes/EffectsTestSceneBuilder.cs` | `EffectsTestSceneBuilder` | 4.19g |
+| `Editor/Player/LowPolyPlayerInstaller.cs` | `LowPolyPlayerInstaller` | 4.19h |
+| `Editor/Items/ItemIconRenderer.cs` | `ItemIconRenderer` | 4.19i |
+| `Editor/Scenes/WeaponTargetsBuilder.cs` | `WeaponTargetsBuilder` | 4.19j |
+| `Effects/Core/EffectTargetMask.cs` | `EffectTargetMask` | 4.27 |
+| `Effects/Core/EffectVisibility.cs` | `EffectVisibility` | 4.27 |
+| `Effects/Core/EffectTag.cs` | `EffectTag` | 4.27 |
+| `Effects/Core/EffectTargets.cs` | `EffectTargets` | 4.27 |
+| `Effects/Core/IEffectTarget.cs` | `IEffectTarget` | 4.27 |
+| `Effects/Runtime/ActiveEffect.cs` | `ActiveEffect` | 4.27 |
+| `Effects/Runtime/EffectReceiver.cs` | `EffectReceiver` | 4.27 |
+| `Effects/Runtime/CharacterEffectAggregator.cs` | `CharacterEffectAggregator` | 4.27 |
+| `Editor/Items/ContainerGridPacker.cs` | `ContainerGridPacker` | 4.19e |
+| `Editor/Scenes/WeaponModSceneSetup.cs` | `WeaponModSceneSetup` | 4.19d |
+| `Player/Movement/PlayerStamina.cs` | `PlayerStamina` | 4.20 |
+| `Player/Movement/PlayerStaminaBar.cs` | `PlayerStaminaBar` | 4.21 |
+| `Player/Body/PlayerProceduralBody.cs` | `PlayerProceduralBody` | 4.22 |
+| `Player/Body/PlayerAnimationDriver.cs` | `PlayerAnimationDriver` | 4.22a |
 | `Player/Health/BodyPartType.cs` | `BodyPartType` | 4.23 |
 | `Player/Health/PlayerHealth.cs` | `PlayerHealth`, `BodyPartState` | 4.24 |
 | `Player/Health/BodyPartHealth.cs` | `BodyPartHealth` | 4.25 |
 | `Player/Health/BodyPartInspectionUI.cs` | `BodyPartInspectionUI` | 4.26 |
-| `Effects/StatType.cs` | `StatType` | 4.27 |
-| `Effects/StatModifier.cs` | `StatModifier`, `Mode` | 4.27 |
-| `Effects/EffectDefinition.cs` | `EffectDefinition`, `StackPolicy` | 4.27 |
+| `Effects/Core/StatType.cs` | `StatType` | 4.27 |
+| `Effects/Core/StatModifier.cs` | `StatModifier`, `Mode` | 4.27 |
+| `Effects/Core/EffectDefinition.cs` | `EffectDefinition`, `StackPolicy` | 4.27 |
 
-### 4.1 `Player/PlayerMotor.cs` (180 строк)
+### 4.1 `Player/Movement/PlayerMotor.cs` (180 строк)
 
 Движение игрока: WASD, бег, присед, прыжок, гравитация и единственный `CharacterController.Move`.
 Не читает мышь, не управляет камерой и инвентарём. Итоговая скорость проходит через
@@ -562,7 +562,7 @@ Runtime-состояние экземпляра.
 `InputEnabled = false` отключает движение, присед, бег и прыжок — так `PlayerInventoryToggle`
 блокирует игрока на время открытого инвентаря.
 
-### 4.1a `Player/PlayerPickupController.cs` (145 строк)
+### 4.1a `Player/Interaction/PlayerPickupController.cs` (145 строк)
 
 - Луч из центра камеры, `LayerMask` = слой 8 (`Item`), дальность 3 м.
 - По `E` вызывает `InventoryManager.TryPickupWorldItem`.
@@ -572,7 +572,7 @@ Runtime-состояние экземпляра.
 - Показывает подсказку `E — подобрать`; при неудаче — «Нет свободного слота или контейнера».
 - Подсказка создаётся в рантайме на отдельном Canvas (`ScreenSpaceOverlay`, sorting order 100).
 
-### 4.1b `Player/PlayerCamera.cs` (240 строк)
+### 4.1b `Player/Movement/PlayerCamera.cs` (240 строк)
 
 Часть Squad-механики: **оружие и голова модели — «цель» (мгновенно), камера — с инерцией**.
 
@@ -601,7 +601,7 @@ Runtime-состояние экземпляра.
 | `UpdateCameraHeight` | высота камеры следует за сжатием капсулы (`CurrentHeight / StandHeight`) |
 | `UpdateCameraBob` | шаговая тряска, толчки от прыжка/приземления, возврат камеры |
 
-### 4.1c `Player/PlayerInventoryToggle.cs` (53 строки)
+### 4.1c `Player/Interaction/PlayerInventoryToggle.cs` (53 строки)
 
 Окно инвентаря и состояние ввода.
 
@@ -612,7 +612,7 @@ Runtime-состояние экземпляра.
   `PlayerMotor.InputEnabled = !open` и закрывает `WeaponModdingUI` при закрытии.
 - `IsOpen` — единая точка проверки для подбора и бара стамины.
 
-### 4.1d `Player/PlayerWeaponController.cs` (141 строка)
+### 4.1d `Player/Weapons/PlayerWeaponController.cs` (141 строка)
 
 Берёт оружие в руки из слота экипировки. Клавиша `1` — основное оружие
 (`ItemCategory.Weapon`).
@@ -1063,14 +1063,14 @@ void Execute(ItemInstance item);
 Перетаскивание панели-контейнера за заголовок: двигает `RectTransform` родителя на
 `eventData.delta / canvas.scaleFactor`.
 
-### 4.19 `Editor/ItemPrefabGenerator.cs` (39 строк)
+### 4.19 `Editor/Items/ItemPrefabGenerator.cs` (39 строк)
 
 `[CustomEditor(typeof(ItemData), true)]`, Editor-only. Показывает поля данных, ошибки
 `ItemPrefabFactory.Validate` и кнопки «Сгенерировать 2D и 3D», «Редактировать в мастере»,
 «Открыть мастер создания предмета». Сама сборка вынесена в `ItemPrefabFactory`, чтобы инспектор
 не занимался файлами и префабами.
 
-### 4.19a `Editor/ItemPrefabFactory.cs` (435 строк)
+### 4.19a `Editor/Items/ItemPrefabFactory.cs` (435 строк)
 
 Единая фабрика prefabs. Используется инспектором и мастером.
 
@@ -1097,7 +1097,7 @@ void Execute(ItemInstance item);
 
 Режимы: `Overwrite`, `SkipExisting`, `CreateCopy`.
 
-### 4.19b `Editor/ItemPrefabPaths.cs` (101 строка)
+### 4.19b `Editor/Items/ItemPrefabPaths.cs` (101 строка)
 
 Пути и имена:
 
@@ -1106,7 +1106,7 @@ void Execute(ItemInstance item);
 - папки по типу данных: Weapons, Containers, Equipment, Consumables, Ammo, Mods, Misc;
 - `ItemPrefabPaths.EnsureFolder` создаёт папки через `AssetDatabase`.
 
-### 4.19c `Editor/ItemCreationWizard.cs` (1785 строк)
+### 4.19c `Editor/Items/ItemCreationWizard.cs` (1785 строк)
 
 Мастер создания и редактирования предметов и эффектов. Две вкладки: «Предмет» и «Эффект».
 
@@ -1147,7 +1147,7 @@ void Execute(ItemInstance item);
 - путь `Assets/Data/Effects/<имя>.asset`, режим перезаписи, проверка уникальности `id`;
 - создание или обновление ассета без `ItemPrefabFactory`.
 
-### 4.19e `Editor/ContainerGridPacker.cs` (88 строк)
+### 4.19e `Editor/Items/ContainerGridPacker.cs` (88 строк)
 
 Автоматическая упаковка карманов:
 
@@ -1156,19 +1156,19 @@ void Execute(ItemInstance item);
 - перебирает ширину и выбирает наиболее сбалансированную сетку;
 - возвращает размер сетки и позиции карманов.
 
-### 4.19d `Editor/WeaponModSceneSetup.cs` (113 строк)
+### 4.19d `Editor/Scenes/WeaponModSceneSetup.cs` (113 строк)
 
 Editor-only инструмент настройки тестовой сцены: слот разгрузки, окно модификации,
 расстановка заглушек. Использует пути `Assets/Data/Equipment/Slots/...` и
 `Assets/Prefabs/Items/...`.
 
-### 4.19f `Editor/EffectDefinitionEditor.cs` (19 строк)
+### 4.19f `Editor/Effects/EffectDefinitionEditor.cs` (19 строк)
 
 `[CustomEditor(typeof(EffectDefinition))]`, Editor-only. Показывает поля эффекта и кнопки
 «Редактировать в мастере» и «Создать новый эффект». Открывает вкладку «Эффект» в
 `ItemCreationWizard`.
 
-### 4.19g `Editor/EffectsTestSceneBuilder.cs` (437 строк)
+### 4.19g `Editor/Scenes/EffectsTestSceneBuilder.cs` (437 строк)
 
 Editor-only сборщик тестовой площадки: ассеты эффектов, бинт/обезболивающее/аптечка,
 термокостюм, зоны огня/яда/холода/электро, аномалия перелома, ловушка кровотечения,
@@ -1176,7 +1176,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 
 Запуск: `Tools → Contract → Build Effects Test Scene`.
 
-### 4.19h `Editor/LowPolyPlayerInstaller.cs` (167 строк)
+### 4.19h `Editor/Player/LowPolyPlayerInstaller.cs` (167 строк)
 
 Меню `Tools/Contract/Apply Low Poly Player Model`: встраивает skinned-модель
 `Assets/Models/Player/HumanHighPoly.fbx` в сцену.
@@ -1191,7 +1191,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 - добавляет на `Player` компонент `PlayerAnimationDriver` и записывает его `modelRoot`;
 - повторный запуск удаляет старую модель и применяет заново.
 
-### 4.19i `Editor/ItemIconRenderer.cs` (233 строки)
+### 4.19i `Editor/Items/ItemIconRenderer.cs` (233 строки)
 
 Меню `Tools/Contract/Render Item Icon (selected)`: рендерит иконку выделенного
 `ItemData` из его `sourceModel3D`/`modelPrefab3D`.
@@ -1203,7 +1203,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
   иконки и подгоняет холст под пропорцию ячейки (ширина:высота = `size.y:size.x`),
   чтобы ручная иконка не искажалась в сетке.
 
-### 4.19j `Editor/WeaponTargetsBuilder.cs` (110 строк)
+### 4.19j `Editor/Scenes/WeaponTargetsBuilder.cs` (110 строк)
 
 Меню `Tools/Contract/Build Weapon Test Targets`: префаб мишени и площадка.
 
@@ -1212,7 +1212,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 - материалы мишеней в `Materials/Testing` (TargetHead/TargetTorso/TargetLeg);
 - три мишени `TEST_WeaponTargets` в сцене; повторный запуск пересоздаёт площадку.
 
-### 4.20 `Player/PlayerStamina.cs` (102 строки)
+### 4.20 `Player/Movement/PlayerStamina.cs` (102 строки)
 
 Отдельный компонент стамины: только цифры и правила, без камеры и UI.
 
@@ -1245,7 +1245,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 При `stamina <= 0` бег выключается; после горячей перезагрузки `initialized == false` возвращает
 стамину к максимуму, чтобы Play Mode не стартовал с нулём.
 
-### 4.21 `Player/PlayerStaminaBar.cs` (83 строки)
+### 4.21 `Player/Movement/PlayerStaminaBar.cs` (83 строки)
 
 Отладочный бар, только чтение `PlayerStamina`.
 
@@ -1259,7 +1259,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 - Цвет: красный → зелёный по проценту; серый `[LOCK]`, когда `SprintBlocked`.
 - `GUIStyle` кэшируется по размеру шрифта.
 
-### 4.22 `Player/PlayerProceduralBody.cs` (333 строки)
+### 4.22 `Player/Body/PlayerProceduralBody.cs` (333 строки)
 
 Анимирует готовую модель игрока, которая лежит в сцене: `Player/VisualBody`.
 Скрипт ничего не создаёт и не удаляет — только вращает сохранённые в сцене части.
@@ -1294,7 +1294,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
   на части рига (`part.rotation = bone.rotation * Inverse(boneRestWorld) * partRestWorld`),
   чтобы хитбоксы и `BodyPartHealth` совпадали с анимацией.
 
-### 4.22a `Player/PlayerAnimationDriver.cs` (84 строки)
+### 4.22a `Player/Body/PlayerAnimationDriver.cs` (84 строки)
 
 Мост геймплей → Animator для запечённых клипов. Стоит на `Player`, добавляется
 установщиком модели. Без Animator ничего не делает.

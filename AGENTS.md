@@ -16,37 +16,41 @@
 ```
 Assets/
   Script/
-    Player/            PlayerMotor (движение), PlayerCamera (обзор/тряска),
-                       PlayerInventoryToggle (I, курсор), PlayerPickupController (подбор по E),
-                       PlayerWeaponController (оружие в руках, клавиша 1),
-                       PlayerStamina, PlayerStaminaBar, PlayerProceduralBody,
-                       PlayerAnimationDriver
-    Player/Health/     PlayerHealth, BodyPartHealth, BodyPartType, BodyPartInspectionUI
-    Weapons/           Projectile, WeaponShootingController
-    Effects/           StatType, StatModifier, EffectDefinition, EffectTargetMask,
+    Player/
+      Movement/        PlayerMotor (движение), PlayerCamera (обзор/тряска),
+                       PlayerStamina, PlayerStaminaBar
+      Body/            PlayerProceduralBody, PlayerAnimationDriver
+      Interaction/     PlayerPickupController (подбор по E), PlayerInventoryToggle (I, курсор)
+      Weapons/         PlayerWeaponController (оружие в руках, клавиша 1)
+      Health/          PlayerHealth, BodyPartHealth, BodyPartType, BodyPartInspectionUI
+    Weapons/           Projectile, WeaponShootingController, WeaponReloadController
+    Effects/
+      Core/            StatType, StatModifier, EffectDefinition, EffectTargetMask,
                        EffectTargets, EffectVisibility, EffectTag, IEffectTarget,
-                       EffectReceiver, ActiveEffect, CharacterEffectAggregator,
-                       DamageType, DamageInfo, PeriodicEffect, EffectZone, EffectDatabase,
-                       EffectSaveController, WeaponEffectAggregator
+                       DamageType, DamageInfo, PeriodicEffect
+      Runtime/         EffectReceiver, ActiveEffect, CharacterEffectAggregator,
+                       WeaponEffectAggregator, EffectZone, EffectDatabase, EffectSaveController
     Inventory/
       Core/            InventoryCell, InventoryGrid, InventoryManager, InventoryStorage,
                        ItemPlacementValidator, InitializeGrid
-      Items/           ItemState, ItemInstance, ItemView, ItemCategory, ItemGridPlacement,
+      Items/           ItemState, ItemInstance, ItemView, ItemGridPlacement,
                        ConsumableUseService, ConsumableUseController, MagazineService
       Items/ItemData/  ItemData, EquippableData, WeaponData, ArmorData, ClothingData,
                        ContainerData, BackpackData, RigData, ConsumableData, ConsumableTarget,
                        AmmoData, MagazineData, WeaponModData, ContainerGridData, ContainerGridValidator,
-                       Item enums
+                       Item enums (включая ItemCategory)
       Equipment/       EquipmentSlot, EquipmentSlotData, EquipmentSlotsManager
       UI/              ContainerSizeHandler, ScrollRectNoDrag, UIDragHandler,
                        InventoryResponsiveLayout, InventoryContainerDock, ContainerGridVisuals,
                        EffectsHUD
       ContextMenu/     ContextMenuUI, ItemActions, IItemAction
       Modifications/   WeaponModSlotType, WeaponModdingUI, WeaponModSlotUI
-    Editor/            ItemPrefabGenerator, ItemPrefabFactory, ItemPrefabPaths,
-                       ItemCreationWizard, EffectDefinitionEditor, ContainerGridPacker,
-                       EffectsTestSceneBuilder, WeaponModSceneSetup, ItemIconRenderer,
-                       WeaponTargetsBuilder
+    Editor/
+      Items/           ItemPrefabGenerator, ItemPrefabFactory, ItemPrefabPaths,
+                       ItemCreationWizard, ContainerGridPacker, ItemIconRenderer
+      Effects/         EffectDefinitionEditor
+      Scenes/          EffectsTestSceneBuilder, WeaponModSceneSetup, WeaponTargetsBuilder
+      Player/          LowPolyPlayerInstaller
   Scenes/MainWorld/    SampleScene.unity + NavMesh
   Prefabs/
     Inventory/         InventoryFrame, EquipmentSlot, InventoryCell, Button
