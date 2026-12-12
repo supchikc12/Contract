@@ -78,10 +78,18 @@ public class WeaponReloadController : MonoBehaviour
 
         if (stage == 1)
         {
-            // Извлечь магазин; если некуда — отменяем перезарядку
+            // Извлечь магазин; если некуда — отменяем перезарядку.
+            // Если магазина в оружии нет, сразу переходим к вставке.
             if (!MagazineService.EjectInstalled(state))
             {
-                Cancel();
+                if (state.installedMagazine.data != null)
+                {
+                    Cancel();
+                    return;
+                }
+
+                stage = 2;
+                stageTime = 0f;
                 return;
             }
 
@@ -110,10 +118,17 @@ public class WeaponReloadController : MonoBehaviour
             return;
         }
 
-        stage = 1;
+        ItemState weaponState = weapon.GetItemState();
+        bool hasInstalled = weaponState != null && weaponState.installedMagazine.data != null;
+
+        // Если магазина в оружии нет, стадия извлечения не нужна.
+        stage = hasInstalled ? 1 : 2;
         stageTime = 0f;
         if (motor != null) motor.SprintBlocked = true;
-        Debug.Log("Перезарядка: извлечение магазина...");
+
+        Debug.Log(hasInstalled
+            ? "Перезарядка: извлечение магазина..."
+            : "Перезарядка: вставка магазина...");
     }
 
     // Запасной магазин: совместимый калибр, с патронами, не оружие в руках.
