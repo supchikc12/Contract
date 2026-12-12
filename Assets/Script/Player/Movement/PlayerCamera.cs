@@ -29,15 +29,21 @@ public class PlayerCamera : MonoBehaviour
     [Tooltip("Доворачивать тело только при движении")]
     [SerializeField] private bool bodyAlignOnlyWhenMoving = true;
 
+    [Header("Свободный доворот оружия")]
+    [Tooltip("Конус по горизонтали, в котором оружие поворачивается, а камера смотрит вперёд")]
+    [Range(0f, 60f)]
+    [SerializeField] private float weaponFreeAimYaw = 20f;
+
+    [Tooltip("Конус свободного доворота оружия по вертикали")]
+    [Range(0f, 45f)]
+    [SerializeField] private float weaponFreeAimPitch = 10f;
+
+    [Tooltip("Скорость схлопывания конуса при прицеливании (ADS)")]
+    [SerializeField] private float freeAimAdsSpeed = 10f;
+
     [Header("Инерция камеры")]
     [Tooltip("Скорость догона камеры за прицелом; больше — жёстче")]
     [SerializeField] private float cameraLagSpeed = 12f;
-
-    [Tooltip("Камера следует за оружием: сначала двигается оружие, затем камера")]
-    [SerializeField] private bool cameraFollowsWeapon = true;
-
-    [Tooltip("Скорость догона камеры за оружием; меньше — сильнее отставание")]
-    [SerializeField] private float weaponCameraLagSpeed = 14f;
 
     [Tooltip("Ускорение догона камеры в ADS")]
     [SerializeField] private float adsCameraLagBoost = 2f;
@@ -81,6 +87,7 @@ public class PlayerCamera : MonoBehaviour
     private bool aiming;
     private float recoilPitch;
     private float recoilYaw;
+    private float freeAimScale = 1f; // 1 — полный конус, 0 — ADS (оружие точно в камеру)
 
     public Transform Head => head;
 
@@ -152,6 +159,14 @@ public class PlayerCamera : MonoBehaviour
         recoilPitch = Mathf.Lerp(recoilPitch, 0f, recoilRecovery * Time.deltaTime);
         recoilYaw = Mathf.Lerp(recoilYaw, 0f, recoilRecovery * Time.deltaTime);
 
+        // Конус работает только с оружием в руках; в ADS он схлопывается,
+        // чтобы оружие смотрело точно туда же, куда камера.
+        bool freeAimActive = !aiming && weaponController != null
+            && weaponController.IsInHands;
+
+        freeAimScale = Mathf.MoveTowards(
+            freeAimScale, freeAimActive ? 1f : 0f, freeAimAdsSpeed * Time.deltaTime);
+
         // Пока открыт инвентарь, мышь не крутит камеру.
         if (motor != null && !motor.InputEnabled) return;
 
@@ -206,14 +221,6 @@ public class PlayerCamera : MonoBehaviour
 
         Quaternion target = head.rotation;
 
-        // Оружие ведущее: камера догоняет его сглаженное направление,
-        // поэтому визуально сначала двигается оружие, затем камера и голова.
-        bool followWeapon = cameraFollowsWeapon && weaponController != null
-            && weaponController.HasAimRotation;
-
-        if (followWeapon)
-            target = weaponController.AimWorldRotation;
-
         if (!cameraReady)
         {
             cameraTransform.rotation = target;
@@ -221,8 +228,7 @@ public class PlayerCamera : MonoBehaviour
             return;
         }
 
-        float speed = followWeapon ? weaponCameraLagSpeed : cameraLagSpeed;
-        if (aiming) speed *= adsCameraLagBoost;
+        float speed = aiming ? cameraLagSpeed * adsCameraLagBoost : cameraLagSpeed;
 
         float t = 1f - Mathf.Exp(-speed * Time.deltaTime);
         cameraTransform.rotation = Quaternion.Slerp(cameraTransform.rotation, target, t);
@@ -233,36 +239,66 @@ public class PlayerCamera : MonoBehaviour
         float mouseX = Input.GetAxis(MouseXAxis) * sensitivity;
         float mouseY = Input.GetAxis(MouseYAxis) * sensitivity;
 
-        // Горизонталь: сначала голова; если она упёрлась в предел — тело
-        // подхватывает остаток. Плавный доворот тела — в AlignBodyToView.
+        // Горизонталь: сырой угол мыши уходит в оружие. Камера и голова
+        // подключаются только после конуса свободного доворота оружия.
         rotation.x += mouseX;
 
-        if (rotation.x > headYawLimit)
+        float headYaw = HeadYaw;
+
+        if (headYaw > headYawLimit)
         {
-            float excess = rotation.x - headYawLimit;
+            float excess = headYaw - headYawLimit;
             body.Rotate(0f, excess, 0f);
-            rotation.x = headYawLimit;
+            rotation.x -= excess;
         }
-        else if (rotation.x < -headYawLimit)
+        else if (headYaw < -headYawLimit)
         {
-            float excess = rotation.x + headYawLimit;
+            float excess = headYaw + headYawLimit;
             body.Rotate(0f, excess, 0f);
-            rotation.x = -headYawLimit;
+            rotation.x -= excess;
         }
 
-        // Вертикаль: крутится только голова.
+        // Вертикаль: тоже сначала свободный доворот оружия.
         rotation.y -= mouseY;
         rotation.y = Mathf.Clamp(rotation.y, -yRotationLimit, yRotationLimit);
 
         ApplyHeadRotation();
     }
 
+    // Внутри конуса свободного доворота голова и камера стоят:
+    // в этом диапазоне двигается только оружие.
+    private float HeadYaw => ApplyDeadZone(rotation.x, weaponFreeAimYaw * freeAimScale);
+    private float HeadPitch => ApplyDeadZone(rotation.y, weaponFreeAimPitch * freeAimScale);
+
     private void ApplyHeadRotation()
     {
         if (head == null) return;
 
         head.localRotation = Quaternion.Euler(
-            rotation.y + recoilPitch, rotation.x + recoilYaw, 0f);
+            HeadPitch + recoilPitch, HeadYaw + recoilYaw, 0f);
+    }
+
+    // Сырое направление мыши в мире — по нему целится оружие.
+    // Голова и камера могут отставать от него на конус свободного доворота.
+    public Quaternion RawAimWorldRotation
+    {
+        get
+        {
+            Transform parent = head != null ? head.parent : null;
+            Quaternion baseRotation = parent != null ? parent.rotation : transform.rotation;
+
+            return baseRotation * Quaternion.Euler(
+                rotation.y + recoilPitch, rotation.x + recoilYaw, 0f);
+        }
+    }
+
+    // Убирает из угла мёртвую зону: внутри неё голова не двигается
+    private static float ApplyDeadZone(float value, float deadZone)
+    {
+        if (deadZone <= 0f) return value;
+        if (value > deadZone) return value - deadZone;
+        if (value < -deadZone) return value + deadZone;
+        return 0f;
     }
 
     // Тело догоняет прицел последним: только после порога bodyAlignThreshold
@@ -273,8 +309,9 @@ public class PlayerCamera : MonoBehaviour
 
         if (bodyAlignOnlyWhenMoving && (motor == null || !motor.IsMoving)) return;
 
+        float headYaw = HeadYaw;
         float threshold = Mathf.Max(0f, bodyAlignThreshold);
-        float excess = rotation.x - Mathf.Clamp(rotation.x, -threshold, threshold);
+        float excess = headYaw - Mathf.Clamp(headYaw, -threshold, threshold);
 
         if (Mathf.Abs(excess) <= 0.001f) return;
 

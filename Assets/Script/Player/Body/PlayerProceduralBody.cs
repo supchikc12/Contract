@@ -230,24 +230,11 @@ public class PlayerProceduralBody : MonoBehaviour
         Transform aim = playerCamera.Head;
         if (aim == null) return;
 
-        float yaw;
-        float pitch;
-
-        if (weaponController.HasAimRotation)
-        {
-            // Голова идёт за сглаженным направлением оружия (вместе с камерой)
-            Vector3 forward = weaponController.AimWorldRotation * Vector3.forward;
-            Vector3 local = transform.InverseTransformDirection(forward);
-
-            yaw = Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
-            pitch = -Mathf.Asin(Mathf.Clamp(local.y, -1f, 1f)) * Mathf.Rad2Deg;
-        }
-        else
-        {
-            Vector3 euler = aim.localEulerAngles;
-            yaw = Mathf.DeltaAngle(0f, euler.y);
-            pitch = Mathf.DeltaAngle(0f, euler.x);
-        }
+        // Голова смотрит туда же, куда камера: оружие может быть
+        // довёрнуто в свободном конусе, а игрок продолжает смотреть вперёд.
+        Vector3 euler = aim.localEulerAngles;
+        float yaw = Mathf.DeltaAngle(0f, euler.y);
+        float pitch = Mathf.DeltaAngle(0f, euler.x);
 
         yaw = Mathf.Clamp(yaw, -headAimYawLimit, headAimYawLimit);
         pitch = Mathf.Clamp(pitch, -headAimPitchLimit, headAimPitchLimit);

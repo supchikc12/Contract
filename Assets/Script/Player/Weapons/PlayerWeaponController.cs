@@ -4,11 +4,11 @@ using UnityEngine;
 // Клавиша 1 — основное оружие (ItemCategory.Weapon). В руках показывается
 // 3D-модель предмета на точке GG/TargetHand; прицел и стрельба будут позже.
 [DisallowMultipleComponent]
-[DefaultExecutionOrder(-100)] // LateUpdate раньше камеры: она читает свежий поворот оружия
 public class PlayerWeaponController : MonoBehaviour
 {
     [Header("Ссылки")]
     [SerializeField] private Transform handAnchor;   // GG/TargetHand
+    [SerializeField] private PlayerCamera playerCamera;
     [SerializeField] private KeyCode primaryKey = KeyCode.Alpha1;
     [SerializeField] private ItemCategory weaponCategory = ItemCategory.Weapon;
 
@@ -48,20 +48,6 @@ public class PlayerWeaponController : MonoBehaviour
     public bool IsInHands => handModel != null;
     public Transform HandModel => handModel != null ? handModel.transform : null;
 
-    // Оружие уже в руках и его сглаженное направление готово
-    public bool HasAimRotation => handModel != null && followReady;
-
-    // Сглаженное направление оружия в мире: за ним идут камера и голова модели
-    public Quaternion AimWorldRotation
-    {
-        get
-        {
-            if (followReady) return weaponAimWorldRotation;
-            if (handAnchor != null) return handAnchor.rotation;
-            return transform.rotation;
-        }
-    }
-
     // Переключение прицеливания (ADS)
     public void SetAiming(bool value)
     {
@@ -87,6 +73,8 @@ public class PlayerWeaponController : MonoBehaviour
     {
         if (handAnchor == null)
             handAnchor = FindDeep(transform, "TargetHand");
+        if (playerCamera == null)
+            playerCamera = GetComponent<PlayerCamera>();
     }
 
     private static Transform FindDeep(Transform root, string name)
@@ -205,7 +193,12 @@ public class PlayerWeaponController : MonoBehaviour
         // Оружие плавно догоняет точку прицела (инерция в руках).
         // В ADS догон быстрее, чтобы прицеливание оставалось точным.
         Vector3 targetWorldPosition = handAnchor.TransformPoint(position);
-        Quaternion targetAimRotation = handAnchor.rotation;
+
+        // Оружие целится по сырому направлению мыши и свободно уходит
+        // вперёд камеры в пределах конуса (PlayerCamera.weaponFreeAimYaw/Pitch).
+        Quaternion targetAimRotation = playerCamera != null
+            ? playerCamera.RawAimWorldRotation
+            : handAnchor.rotation;
 
         if (!followReady)
         {
