@@ -2788,6 +2788,11 @@ MonoBehaviour:
   syncRigFromModel: 1
   playerCamera: {fileID: 0}
   weaponController: {fileID: 0}
+  headAimDeadZoneYaw: 4
+  headAimDeadZonePitch: 3
+  headAimYawLimit: 60
+  headAimPitchLimit: 60
+  headAimSpeed: 8
   walkSwing: 24
   runSwing: 42
   walkCadence: 7
@@ -2824,11 +2829,21 @@ MonoBehaviour:
   head: {fileID: 64583807}
   body: {fileID: 553235936}
   motor: {fileID: 553235938}
+  weaponController: {fileID: 0}
   sensitivity: 2
   yRotationLimit: 88
   headYawLimit: 60
   bodyAlignSpeed: 240
-  cameraLagSpeed: 12
+  bodyAlignThreshold: 25
+  bodyAlignOnlyWhenMoving: 1
+  weaponFreeAimYaw: 5
+  weaponFreeAimPitch: 2
+  freeAimAdsSpeed: 10
+  cameraLagSpeed: 20
+  adsCameraLagBoost: 2
+  adsFieldOfView: 45
+  adsFovSpeed: 8
+  recoilRecovery: 8
   bobFrequency: 12
   bobAmount: 0.045
   bobSmoothing: 20
@@ -3010,8 +3025,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerWeaponController
   handAnchor: {fileID: 0}
+  playerCamera: {fileID: 0}
   primaryKey: 49
   weaponCategory: 1
+  aimSpeed: 10
+  kickRecovery: 9
+  kickBack: 0.05
+  kickPitch: 4
+  followRotationSpeed: 2
+  aimFollowBoost: 1.8
+  freeAimPivotInset: 0.05
 --- !u!114 &553235951
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3026,6 +3049,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponShootingController
   hipSpreadDegrees: 2
   bulletSpeed: 700
+  recoilPitch: 0.8
+  recoilYaw: 0.35
+  adsSpreadFactor: 0.3
+  adsRecoilFactor: 0.6
+  adsMoveSlow: 0.5
 --- !u!114 &553235952
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7180,7 +7208,7 @@ Transform:
   m_GameObject: {fileID: 1533930801}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 0, y: -2.37, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -8383,7 +8411,7 @@ Transform:
   m_GameObject: {fileID: 1911692910}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0.5279999, y: -0.34500015, z: 0.5510006}
+  m_LocalPosition: {x: 0.1528, y: -0.2691, z: 0.5510006}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
