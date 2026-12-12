@@ -220,6 +220,14 @@ public class PlayerProceduralBody : MonoBehaviour
     {
         if (aimNeck == null || playerCamera == null || weaponController == null) return;
 
+        // В спринте тело уже смотрит по взгляду — голова модели не отстаёт.
+        if (motor != null && motor.IsSprinting)
+        {
+            headYawOffset = 0f;
+            headPitchOffset = 0f;
+            return;
+        }
+
         if (!weaponController.IsInHands)
         {
             headYawOffset = 0f;

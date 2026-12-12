@@ -96,6 +96,10 @@ public class PlayerCamera : MonoBehaviour
 
     public Transform Head => head;
 
+    // ¬ спринте каскад отключаетс€: оружие, голова, камера и тело
+    // поворачиваютс€ вместе и сразу.
+    public bool IsSprinting => motor != null && motor.IsSprinting;
+
     // Ќепрерывное направление мыши в мире Ч цель дл€ оружи€.
     // Yaw не заворачиваетс€ на 180∞, поэтому резкий рывок не разворачивает оружие назад.
     public float RawAimWorldYaw => rawWorldYaw;
@@ -174,10 +178,11 @@ public class PlayerCamera : MonoBehaviour
         recoilYaw = Mathf.Lerp(recoilYaw, 0f, recoilRecovery * Time.deltaTime);
 
         //  онус работает только с оружием в руках; в ADS он схлопываетс€,
-        // чтобы оружие смотрело точно туда же, куда камера.
+        // чтобы оружие смотрело точно туда же, куда камера. ¬ спринте
+        // каскад выключаетс€ полностью.
         bool hasWeapon = weaponController != null && weaponController.IsInHands;
 
-        if (!hasWeapon)
+        if (!hasWeapon || IsSprinting)
             freeAimScale = 0f;
         else
             freeAimScale = Mathf.MoveTowards(
@@ -237,7 +242,7 @@ public class PlayerCamera : MonoBehaviour
 
         Quaternion target = head.rotation;
 
-        if (!cameraReady)
+        if (!cameraReady || IsSprinting)
         {
             cameraTransform.rotation = target;
             cameraReady = true;
@@ -263,7 +268,16 @@ public class PlayerCamera : MonoBehaviour
         rawWorldYaw += mouseX;
 
         UpdateWeaponAimAngles();
-        UpdateHeadFromWeapon();
+
+        if (IsSprinting)
+        {
+            headYaw = rotation.x;
+            headPitch = rotation.y;
+        }
+        else
+        {
+            UpdateHeadFromWeapon();
+        }
 
         // ≈сли голова упЄрлась в предел, тело подхватывает остаток.
         if (headYaw > headYawLimit)
@@ -344,7 +358,23 @@ public class PlayerCamera : MonoBehaviour
     // и (опционально) только во врем€ движени€.
     private void AlignBodyToView()
     {
-        if (body == null || bodyAlignSpeed <= 0f) return;
+        if (body == null) return;
+
+        // ¬ спринте тело сразу доворачиваетс€ по взгл€ду, без порога и скорости.
+        if (IsSprinting)
+        {
+            float sprintStep = headYaw;
+            if (Mathf.Abs(sprintStep) <= 0.001f) return;
+
+            body.Rotate(0f, sprintStep, 0f);
+            rotation.x -= sprintStep;
+            weaponYaw -= sprintStep;
+            headYaw = 0f;
+            ApplyHeadRotation();
+            return;
+        }
+
+        if (bodyAlignSpeed <= 0f) return;
 
         if (bodyAlignOnlyWhenMoving && (motor == null || !motor.IsMoving)) return;
 

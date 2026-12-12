@@ -236,7 +236,10 @@ public class PlayerWeaponController : MonoBehaviour
         float posT = 1f - Mathf.Exp(-followPositionSpeed * speedFactor * Time.deltaTime);
         float rotT = 1f - Mathf.Exp(-followRotationSpeed * speedFactor * Time.deltaTime);
 
-        if (!followReady)
+        // В спринте оружие не отстаёт: сразу встаёт по мыши.
+        bool instant = playerCamera != null && playerCamera.IsSprinting;
+
+        if (!followReady || instant)
         {
             weaponAimWorldYaw = targetYaw;
             weaponAimPitch = targetPitch;
@@ -256,7 +259,7 @@ public class PlayerWeaponController : MonoBehaviour
         // Компенсируем позицию так, чтобы приклад остался на месте.
         Vector3 targetWorldPosition = pivotWorld - worldRotation * weaponPivotLocal;
 
-        if (!followReady)
+        if (!followReady || instant)
         {
             weaponWorldPosition = targetWorldPosition;
             followReady = true;
