@@ -573,7 +573,7 @@ Runtime-состояние экземпляра.
 - Показывает подсказку `E — подобрать`; при неудаче — «Нет свободного слота или контейнера».
 - Подсказка создаётся в рантайме на отдельном Canvas (`ScreenSpaceOverlay`, sorting order 100).
 
-### 4.1b `Player/Movement/PlayerCamera.cs` (401 строка)
+### 4.1b `Player/Movement/PlayerCamera.cs` (404 строки)
 
 Часть Squad-механики: каскад **оружие → камера/голова модели → тело**.
 Голова и камера читают текущее (сглаженное) направление оружия, а не сырую мышь,
@@ -597,8 +597,9 @@ Runtime-состояние экземпляра.
   Голова/камера берут угол оружия из предыдущего кадра, поэтому даже не начинают
   движение, пока оружие не повернулось на конус.
 - **ADS**: `SetAiming(true)` плавно меняет FOV камеры на `adsFieldOfView = 45` (скорость `adsFovSpeed = 8`).
-- **Отдача**: `AddRecoil(pitch, yaw)` добавляет смещение к прицелу (`recoilPitch/recoilYaw`),
-  затухает со скоростью `recoilRecovery = 8`; клампы ±25°.
+- **Отдача**: `AddRecoil(pitch, yaw)` добавляет смещение к голове (`recoilPitch/recoilYaw`)
+  после конуса и затухает со скоростью `recoilRecovery = 8`; клампы ±25°. Так небольшой
+  подброс не съедается мёртвой зоной свободного доворота оружия.
 
 Обзор от первого лица и камера. Не двигает игрока и не трогает инвентарь.
 
@@ -620,8 +621,8 @@ Runtime-состояние экземпляра.
 | `LateUpdate` | `AlignBodyToView`, `UpdateCameraHeight`, `UpdateCameraBob`, `ApplyCameraLag`, `UpdateFieldOfView` |
 | `CameraLook` | сырой угол мыши копится в `rotation`; угол головы берётся из оружия; после `headYawLimit` тело подхватывает остаток |
 | `UpdateWeaponAimAngles` | переводит `AimWorldRotation` оружия в `weaponYaw/weaponPitch` относительно тела |
-| `ApplyHeadRotation` | запись `HeadYaw/HeadPitch` в `head.localRotation` (отдача уже входит в направление оружия) |
-| `RawAimWorldRotation` | свойство: сырое направление мыши в мире — цель для оружия |
+| `ApplyHeadRotation` | запись `HeadYaw/HeadPitch` + отдача в `head.localRotation` (отдача после конуса) |
+| `RawAimWorldRotation` | свойство: сырое направление мыши в мире без отдачи — цель для оружия |
 | `AlignBodyToView` | плавный доворот тела после `bodyAlignThreshold` (по `HeadYaw`); только в движении, если `bodyAlignOnlyWhenMoving` |
 | `ApplyCameraLag` | камера догоняет `head.rotation` (`cameraLagSpeed`), в ADS быстрее |
 | `UpdateCameraHeight` | высота камеры следует за сжатием капсулы (`CurrentHeight / StandHeight`) |
@@ -638,10 +639,11 @@ Runtime-состояние экземпляра.
   `PlayerMotor.InputEnabled = !open` и закрывает `WeaponModdingUI` при закрытии.
 - `IsOpen` — единая точка проверки для подбора и бара стамины.
 
-### 4.1d `Player/Weapons/PlayerWeaponController.cs` (354 строки)
+### 4.1d `Player/Weapons/PlayerWeaponController.cs` (352 строки)
 
 Берёт оружие в руки из слота экипировки. Клавиша `1` — основное оружие
-(`ItemCategory.Weapon`).
+(`ItemCategory.Weapon`). Ведёт модель в руках: инерция, свободный доворот вокруг
+приклада, ADS и визуальная отдача.
 
 - `ToggleWeapon(category)` — если в руках пусто, берёт модель из слота; иначе убирает.
 - Слот ищется по `AcceptsCategory` среди всех `EquipmentSlot`;
@@ -660,8 +662,8 @@ Runtime-состояние экземпляра.
   родитель `TargetHand` поворачивает модель мгновенно, поэтому чтение transform
   не давало инерции;
 - **свободный доворот**: цель поворота — `PlayerCamera.RawAimWorldRotation` (сырое
-  направление мыши), а не `TargetHand`. Поэтому оружие уходит вперёд камеры в пределах
-  конуса `weaponFreeAimYaw/Pitch`, а камера и голова догоняют уже после конуса;
+  направление мыши без отдачи), а не `TargetHand`. Поэтому оружие уходит вперёд камеры
+  в пределах конуса `weaponFreeAimYaw/Pitch`, а камера и голова догоняют уже после конуса;
 - `AimWorldRotation` — текущее (сглаженное) направление оружия в мире, `HasAimRotation` —
   готовность. Их читает `PlayerCamera.UpdateWeaponAimAngles`, поэтому камера/голова
   стартуют только после реального доворота оружия;
@@ -676,7 +678,7 @@ Runtime-состояние экземпляра.
 
 ### 4.1e `Weapons/WeaponShootingController.cs` (211 строк)
 
-Стрельба из оружия в руках (этап 1; патроны и перезарядка — следующие этапы).
+Стрельба из оружия в руках: темп, разброс, патронник и магазин, отдача и прочность.
 
 - ЛКМ: полуавто (`fireMode = 0`) — по клику, авто (`fireMode = 1`) — пока зажата;
   переключатель — клавиша `B` (режим хранится в `ItemState.fireMode`).

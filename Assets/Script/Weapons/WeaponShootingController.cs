@@ -1,7 +1,7 @@
 using UnityEngine;
 
-// Стрельба из оружия в руках: ЛКМ (полуавто/авто), темп, разброс и выстрел пули.
-// Патроны, магазин и перезарядка подключатся на следующем этапе.
+// Стрельба из оружия в руках: ЛКМ (полуавто/авто), темп, разброс, патронник,
+// магазин, отдача и прочность. Перезарядка — WeaponReloadController.
 [DisallowMultipleComponent]
 public class WeaponShootingController : MonoBehaviour
 {

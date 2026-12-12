@@ -1,7 +1,7 @@
 using UnityEngine;
 
-// Обзор от первого лица и камера: мышь, наклон головы, доворот тела,
-// шаговая тряска и толчки при прыжке/приземлении.
+// Обзор от первого лица и камера: свободный доворот оружия, каскад
+// оружие -> голова/камера -> тело, шаговая тряска и толчки при прыжке.
 // Не двигает игрока и не управляет инвентарём.
 public class PlayerCamera : MonoBehaviour
 {
@@ -163,11 +163,13 @@ public class PlayerCamera : MonoBehaviour
 
         // Конус работает только с оружием в руках; в ADS он схлопывается,
         // чтобы оружие смотрело точно туда же, куда камера.
-        bool freeAimActive = !aiming && weaponController != null
-            && weaponController.IsInHands;
+        bool hasWeapon = weaponController != null && weaponController.IsInHands;
 
-        freeAimScale = Mathf.MoveTowards(
-            freeAimScale, freeAimActive ? 1f : 0f, freeAimAdsSpeed * Time.deltaTime);
+        if (!hasWeapon)
+            freeAimScale = 0f;
+        else
+            freeAimScale = Mathf.MoveTowards(
+                freeAimScale, aiming ? 0f : 1f, freeAimAdsSpeed * Time.deltaTime);
 
         // Пока открыт инвентарь, мышь не крутит камеру.
         if (motor != null && !motor.InputEnabled) return;
@@ -212,9 +214,9 @@ public class PlayerCamera : MonoBehaviour
             cameraComponent.fieldOfView, target, adsFovSpeed * Time.deltaTime);
     }
 
-    // Камера догоняет прицел с инерцией: оружие и голова модели
-    // поворачиваются сразу, а кадр — плавно. Камера живёт под отдельным
-    // ригом (не под Head), поэтому её поворот задаётся только здесь.
+    // Камера догоняет голову/прицел с инерцией: оружие уже повернулось,
+    // голова и камера идут следом. Камера живёт под отдельным ригом
+    // (не под Head), поэтому её поворот задаётся только здесь.
     private void ApplyCameraLag()
     {
         if (cameraTransform == null || head == null) return;
@@ -300,13 +302,15 @@ public class PlayerCamera : MonoBehaviour
     {
         if (head == null) return;
 
-        // Отдача уже входит в направление оружия (RawAimWorldRotation),
-        // поэтому здесь её второй раз не добавляем.
-        head.localRotation = Quaternion.Euler(HeadPitch, HeadYaw, 0f);
+        // Отдачу добавляем после конуса: иначе мёртвая зона съедала бы
+        // небольшой подброс, и камера не реагировала бы на выстрел.
+        head.localRotation = Quaternion.Euler(
+            HeadPitch + recoilPitch, HeadYaw + recoilYaw, 0f);
     }
 
-    // Сырое направление мыши в мире — по нему целится оружие.
-    // Голова и камера могут отставать от него на конус свободного доворота.
+    // Сырое направление мыши в мире (без отдачи) — по нему целится оружие.
+    // Голова и камера отстают на конус свободного доворота; отдача
+    // добавляется отдельно в ApplyHeadRotation.
     public Quaternion RawAimWorldRotation
     {
         get
@@ -314,8 +318,7 @@ public class PlayerCamera : MonoBehaviour
             Transform parent = head != null ? head.parent : null;
             Quaternion baseRotation = parent != null ? parent.rotation : transform.rotation;
 
-            return baseRotation * Quaternion.Euler(
-                rotation.y + recoilPitch, rotation.x + recoilYaw, 0f);
+            return baseRotation * Quaternion.Euler(rotation.y, rotation.x, 0f);
         }
     }
 

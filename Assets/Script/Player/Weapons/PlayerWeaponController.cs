@@ -1,8 +1,9 @@
 using UnityEngine;
 
 // Берёт оружие в руки из слота экипировки и убирает обратно.
-// Клавиша 1 — основное оружие (ItemCategory.Weapon). В руках показывается
-// 3D-модель предмета на точке GG/TargetHand; прицел и стрельба будут позже.
+// Клавиша 1 — основное оружие (ItemCategory.Weapon). Ведёт модель в руках:
+// инерция, свободный доворот вокруг приклада, ADS и визуальная отдача.
+// Стрельба — WeaponShootingController, перезарядка — WeaponReloadController.
 [DisallowMultipleComponent]
 [DefaultExecutionOrder(100)] // LateUpdate после камеры: тело уже довернулось, оружие ставит позу последним
 public class PlayerWeaponController : MonoBehaviour
@@ -53,10 +54,7 @@ public class PlayerWeaponController : MonoBehaviour
     // доворачивается оружие, поэтому ствол идёт быстрее приклада.
     private Vector3 weaponPivotLocal;
 
-    public bool IsAiming => aiming;
-
     public bool IsInHands => handModel != null;
-    public Transform HandModel => handModel != null ? handModel.transform : null;
 
     // Оружие в руках и его сглаженное направление готово
     public bool HasAimRotation => handModel != null && followReady;
