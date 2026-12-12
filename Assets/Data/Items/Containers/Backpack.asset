@@ -28,4 +28,5 @@ MonoBehaviour:
   equipmentSlot: 6
   previewLocalPosition: {x: 0, y: 0, z: 0}
   previewLocalEuler: {x: 0, y: 0, z: 0}
+  effects: []
   grid: {fileID: 11400000, guid: 14ccdd9254d259b4890e334cf3c61166, type: 2}

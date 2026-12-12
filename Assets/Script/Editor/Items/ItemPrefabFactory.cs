@@ -186,6 +186,9 @@ public static class ItemPrefabFactory
         body.useGravity = true;
         body.mass = Mathf.Max(0.1f, data.weight);
         body.constraints = RigidbodyConstraints.FreezeRotation;
+        // ћелкие предметы (патрон ~1 см) при падении не должны проскакивать
+        // сквозь тонкий меш земли
+        body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
 
         ConfigureItemState(instance, data, data.modelPrefab2D);
         SetLayerRecursively(instance, LayerMask.NameToLayer("Item"));
@@ -228,6 +231,9 @@ public static class ItemPrefabFactory
         state.childrenUI = childrenUI;
         state.currentStack = 1;
         state.currentDurability = Mathf.Max(1f, data.maxDurability);
+        // uniqueId должен генерироватьс€ у каждого runtime-экземпл€ра,
+        // а не записыватьс€ в префаб (иначе все копии получат один ID)
+        state.uniqueId = string.Empty;
     }
 
     private static void ConfigureItemView(GameObject root, ItemData data)

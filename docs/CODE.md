@@ -1089,7 +1089,8 @@ void Execute(ItemInstance item);
   - меш и материалы из `ItemData.sourceModel3D`;
   - `BoxCollider` по `bounds`; минимальный размер в мире — **5 см по каждой оси**
     (мелкие предметы вроде патрона комфортно подбираются прицелом, визуал не меняется);
-  - `Rigidbody` с массой из `weight` и `FreezeRotation`;
+  - `Rigidbody` с массой из `weight`, `FreezeRotation` и `ContinuousDynamic`
+    (мелкие предметы не туннелируют сквозь тонкий меш земли);
   - слой 8 (`Item`);
   - `ItemState.data`, `childrenUI = modelPrefab2D`, `currentDurability = maxDurability`.
 
