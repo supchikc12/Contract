@@ -573,7 +573,7 @@ Runtime-состояние экземпляра.
 - Показывает подсказку `E — подобрать`; при неудаче — «Нет свободного слота или контейнера».
 - Подсказка создаётся в рантайме на отдельном Canvas (`ScreenSpaceOverlay`, sorting order 100).
 
-### 4.1b `Player/Movement/PlayerCamera.cs` (404 строки)
+### 4.1b `Player/Movement/PlayerCamera.cs` (401 строка)
 
 Часть Squad-механики: каскад **оружие → камера/голова модели → тело**.
 Голова и камера читают текущее (сглаженное) направление оружия, а не сырую мышь,
@@ -622,7 +622,7 @@ Runtime-состояние экземпляра.
 | `CameraLook` | сырой угол мыши копится в `rotation`; угол головы берётся из оружия; после `headYawLimit` тело подхватывает остаток |
 | `UpdateWeaponAimAngles` | переводит `AimWorldRotation` оружия в `weaponYaw/weaponPitch` относительно тела |
 | `ApplyHeadRotation` | запись `HeadYaw/HeadPitch` + отдача в `head.localRotation` (отдача после конуса) |
-| `RawAimWorldRotation` | свойство: сырое направление мыши в мире без отдачи — цель для оружия |
+| `RawAimWorldYaw` / `RawAimPitch` | свойства: непрерывное направление мыши в мире без отдачи — цель для оружия |
 | `AlignBodyToView` | плавный доворот тела после `bodyAlignThreshold` (по `HeadYaw`); только в движении, если `bodyAlignOnlyWhenMoving` |
 | `ApplyCameraLag` | камера догоняет `head.rotation` (`cameraLagSpeed`), в ADS быстрее |
 | `UpdateCameraHeight` | высота камеры следует за сжатием капсулы (`CurrentHeight / StandHeight`) |
@@ -639,7 +639,7 @@ Runtime-состояние экземпляра.
   `PlayerMotor.InputEnabled = !open` и закрывает `WeaponModdingUI` при закрытии.
 - `IsOpen` — единая точка проверки для подбора и бара стамины.
 
-### 4.1d `Player/Weapons/PlayerWeaponController.cs` (352 строки)
+### 4.1d `Player/Weapons/PlayerWeaponController.cs` (364 строки)
 
 Берёт оружие в руки из слота экипировки. Клавиша `1` — основное оружие
 (`ItemCategory.Weapon`). Ведёт модель в руках: инерция, свободный доворот вокруг
@@ -658,12 +658,15 @@ Runtime-состояние экземпляра.
 - **плавность**: модель догоняет цель по позиции (`followPositionSpeed = 16`)
   и повороту (`followRotationSpeed = 10`), в ADS догон быстрее (`aimFollowBoost = 1.8`);
   при взятии в руки — мгновенная установка без рывка. Сглаживается собственное
-  состояние оружия (`weaponWorldPosition/weaponAimWorldRotation`), а не `transform`:
+  состояние оружия (`weaponWorldPosition/weaponAimWorldYaw/weaponAimPitch`), а не `transform`:
   родитель `TargetHand` поворачивает модель мгновенно, поэтому чтение transform
   не давало инерции;
-- **свободный доворот**: цель поворота — `PlayerCamera.RawAimWorldRotation` (сырое
+- **свободный доворот**: цель поворота — `PlayerCamera.RawAimWorldYaw/RawAimPitch` (сырое
   направление мыши без отдачи), а не `TargetHand`. Поэтому оружие уходит вперёд камеры
   в пределах конуса `weaponFreeAimYaw/Pitch`, а камера и голова догоняют уже после конуса;
+- **непрерывные углы**: yaw/pitch оружия сглаживаются как обычные числа, а не
+  `Quaternion.Slerp`; резкий рывок мыши не перескакивает через 180° и не разворачивает
+  оружие в обратную сторону;
 - `AimWorldRotation` — текущее (сглаженное) направление оружия в мире, `HasAimRotation` —
   готовность. Их читает `PlayerCamera.UpdateWeaponAimAngles`, поэтому камера/голова
   стартуют только после реального доворота оружия;

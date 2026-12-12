@@ -90,12 +90,22 @@ public class PlayerCamera : MonoBehaviour
     private float freeAimScale = 1f; // 1 — полный конус, 0 — ADS (оружие точно в камеру)
     private float weaponYaw;   // текущий угол оружия относительно тела
     private float weaponPitch;
+    private float rawWorldYaw; // непрерывный мировой yaw мыши (без перескока через 180°)
 
     public Transform Head => head;
+
+    // Непрерывное направление мыши в мире — цель для оружия.
+    // Yaw не заворачивается на 180°, поэтому резкий рывок не разворачивает оружие назад.
+    public float RawAimWorldYaw => rawWorldYaw;
+    public float RawAimPitch => rotation.y;
 
     private void Awake()
     {
         EnsureReferences();
+
+        rawWorldYaw = head != null && head.parent != null
+            ? head.parent.eulerAngles.y
+            : transform.eulerAngles.y;
     }
 
     private void OnEnable()
@@ -246,6 +256,7 @@ public class PlayerCamera : MonoBehaviour
         // Горизонталь: сырой угол мыши уходит в оружие. Камера и голова
         // подключаются только после конуса свободного доворота оружия.
         rotation.x += mouseX;
+        rawWorldYaw += mouseX;
         UpdateWeaponAimAngles();
 
         float headYaw = HeadYaw;
@@ -306,20 +317,6 @@ public class PlayerCamera : MonoBehaviour
         // небольшой подброс, и камера не реагировала бы на выстрел.
         head.localRotation = Quaternion.Euler(
             HeadPitch + recoilPitch, HeadYaw + recoilYaw, 0f);
-    }
-
-    // Сырое направление мыши в мире (без отдачи) — по нему целится оружие.
-    // Голова и камера отстают на конус свободного доворота; отдача
-    // добавляется отдельно в ApplyHeadRotation.
-    public Quaternion RawAimWorldRotation
-    {
-        get
-        {
-            Transform parent = head != null ? head.parent : null;
-            Quaternion baseRotation = parent != null ? parent.rotation : transform.rotation;
-
-            return baseRotation * Quaternion.Euler(rotation.y, rotation.x, 0f);
-        }
     }
 
     // Убирает из угла мёртвую зону: внутри неё голова не двигается

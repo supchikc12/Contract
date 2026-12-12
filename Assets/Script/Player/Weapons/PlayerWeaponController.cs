@@ -48,7 +48,8 @@ public class PlayerWeaponController : MonoBehaviour
     // Собственное (сглаженное) положение оружия в мире.
     // Нельзя сглаживать от transform: родитель (TargetHand) уже повернул модель.
     private Vector3 weaponWorldPosition;
-    private Quaternion weaponAimWorldRotation = Quaternion.identity;
+    private float weaponAimWorldYaw; // непрерывный мировой yaw оружия
+    private float weaponAimPitch;
 
     // Точка приклада в локальных осях модели, в метрах: вокруг неё
     // доворачивается оружие, поэтому ствол идёт быстрее приклада.
@@ -65,7 +66,8 @@ public class PlayerWeaponController : MonoBehaviour
     {
         get
         {
-            if (followReady) return weaponAimWorldRotation;
+            if (followReady)
+                return Quaternion.Euler(weaponAimPitch, weaponAimWorldYaw, 0f);
             if (handAnchor != null) return handAnchor.rotation;
             return transform.rotation;
         }
@@ -222,25 +224,34 @@ public class PlayerWeaponController : MonoBehaviour
         // Приклад — неподвижная точка вращения; ствол описывает дугу.
         Vector3 pivotWorld = neutralPosition + neutralRotation * weaponPivotLocal;
 
-        // Оружие целится по сырому направлению мыши и свободно уходит
-        // вперёд камеры в пределах конуса (PlayerCamera.weaponFreeAimYaw/Pitch).
-        Quaternion targetAimRotation = playerCamera != null
-            ? playerCamera.RawAimWorldRotation
-            : handAnchor.rotation;
+        // Оружие целится по сырому направлению мыши. Углы непрерывные:
+        // резкий рывок не перескакивает через 180° и не разворачивает
+        // оружие назад (в отличие от Quaternion.Slerp).
+        float targetYaw = playerCamera != null
+            ? playerCamera.RawAimWorldYaw
+            : handAnchor.eulerAngles.y;
+        float targetPitch = playerCamera != null ? playerCamera.RawAimPitch : 0f;
 
         float speedFactor = Mathf.Lerp(1f, aimFollowBoost, aimBlend);
         float posT = 1f - Mathf.Exp(-followPositionSpeed * speedFactor * Time.deltaTime);
         float rotT = 1f - Mathf.Exp(-followRotationSpeed * speedFactor * Time.deltaTime);
 
         if (!followReady)
-            weaponAimWorldRotation = targetAimRotation;
+        {
+            weaponAimWorldYaw = targetYaw;
+            weaponAimPitch = targetPitch;
+        }
         else
-            weaponAimWorldRotation = Quaternion.Slerp(
-                weaponAimWorldRotation, targetAimRotation, rotT);
+        {
+            weaponAimWorldYaw = Mathf.Lerp(weaponAimWorldYaw, targetYaw, rotT);
+            weaponAimPitch = Mathf.Lerp(weaponAimPitch, targetPitch, rotT);
+        }
 
         // Модель ставится по сглаженному направлению оружия; локальный
         // поворот (прицел/отдача/поворот из ассета) применяется поверх.
-        Quaternion worldRotation = weaponAimWorldRotation * localRotation;
+        Quaternion aimRotation = Quaternion.Euler(
+            Mathf.Clamp(weaponAimPitch, -89f, 89f), weaponAimWorldYaw, 0f);
+        Quaternion worldRotation = aimRotation * localRotation;
 
         // Компенсируем позицию так, чтобы приклад остался на месте.
         Vector3 targetWorldPosition = pivotWorld - worldRotation * weaponPivotLocal;
@@ -346,7 +357,8 @@ public class PlayerWeaponController : MonoBehaviour
         aimBlend = 0f;
         kick = 0f;
         followReady = false;
-        weaponAimWorldRotation = Quaternion.identity;
+        weaponAimWorldYaw = 0f;
+        weaponAimPitch = 0f;
         weaponPivotLocal = Vector3.zero;
     }
 }
