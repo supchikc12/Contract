@@ -121,12 +121,34 @@ public class WeaponShootingController : MonoBehaviour
         float accuracy = WeaponEffectAggregator.GetValue(weapon, effects, StatType.Accuracy, data.accuracy);
         float spread = hipSpreadDegrees / Mathf.Max(0.1f, accuracy);
         if (aiming) spread *= adsSpreadFactor;
-        Vector3 direction = SpreadDirection(cam.transform.forward, spread);
+
+        // Пуля вылетает из дула, но летит в точку под кроссхейром:
+        // луч из камеры даёт точку прицеливания, иначе на близких
+        // дистанциях пуля уходила бы мимо прицела из-за смещения дула.
+        Transform muzzle = weaponController != null ? weaponController.Muzzle : null;
+        Vector3 spawnPosition = muzzle != null ? muzzle.position : cam.transform.position;
+
+        Vector3 aimPoint = cam.transform.position + cam.transform.forward * 1000f;
+        RaycastHit aimHit;
+        if (Physics.Raycast(cam.transform.position, cam.transform.forward, out aimHit, 1000f,
+                ~0, QueryTriggerInteraction.Ignore))
+        {
+            Transform hitTransform = aimHit.collider.transform;
+            bool ownHit = shooterRoot != null
+                && (hitTransform == shooterRoot || hitTransform.IsChildOf(shooterRoot));
+            if (!ownHit) aimPoint = aimHit.point;
+        }
+
+        Vector3 aimDirection = (aimPoint - spawnPosition).normalized;
+        if (aimDirection.sqrMagnitude < 0.0001f)
+            aimDirection = cam.transform.forward;
+
+        Vector3 direction = SpreadDirection(aimDirection, spread);
 
         float baseDamage = data.damage * ammoMultiplier;
         float damage = WeaponEffectAggregator.GetValue(weapon, effects, StatType.Damage, baseDamage);
 
-        Projectile.Fire(cam.transform.position, direction, bulletSpeed, damage, penetration, shooterRoot);
+        Projectile.Fire(spawnPosition, direction, bulletSpeed, damage, penetration, shooterRoot);
 
         // Отдача: камера + визуальный подброс оружия
         float recoil = WeaponEffectAggregator.GetValue(weapon, effects, StatType.Recoil, data.recoil);

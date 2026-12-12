@@ -54,7 +54,14 @@ public class PlayerWeaponController : MonoBehaviour
     // доворачивается оружие, поэтому ствол идёт быстрее приклада.
     private Vector3 weaponPivotLocal;
 
+    // Точка дула в локальных осях модели, в метрах.
+    private Vector3 weaponMuzzleLocal;
+    private Transform muzzle;
+
     public bool IsInHands => handModel != null;
+
+    // Точка вылета пули; создаётся по геометрии, если в префабе нет Muzzle.
+    public Transform Muzzle => muzzle;
 
     // Оружие в руках и его сглаженное направление готово
     public bool HasAimRotation => handModel != null && followReady;
@@ -197,7 +204,11 @@ public class PlayerWeaponController : MonoBehaviour
         currentSlot = slot;
         handItemId = data.uniqueId;
         handModel = model;
+        weaponPivotLocal = Vector3.zero;
+        weaponMuzzleLocal = Vector3.zero;
+        muzzle = null;
         weaponPivotLocal = ComputeFreeAimPivot(model);
+        SetupMuzzle(model);
         Debug.Log("В руках: " + data.data.itemName);
     }
 
@@ -330,8 +341,36 @@ public class PlayerWeaponController : MonoBehaviour
 
         Vector3 pivotLocal = stockEnd + inward;
 
+        // Дуло — противоположный конец по самой длинной оси.
+        weaponMuzzleLocal = Vector3.Scale(otherEnd, t.lossyScale);
+
         // Локальные единицы модели -> метры вдоль её локальных осей
         return Vector3.Scale(pivotLocal, t.lossyScale);
+    }
+
+    // Берёт готовый Muzzle из модели или создаёт точку по габаритам.
+    private void SetupMuzzle(GameObject model)
+    {
+        muzzle = FindDeep(model.transform, "Muzzle");
+        if (muzzle != null) return;
+
+        if (weaponMuzzleLocal.sqrMagnitude < 0.000001f)
+        {
+            muzzle = null;
+            return;
+        }
+
+        Vector3 scale = model.transform.lossyScale;
+        Vector3 local = new Vector3(
+            weaponMuzzleLocal.x / Mathf.Max(0.0001f, Mathf.Abs(scale.x)),
+            weaponMuzzleLocal.y / Mathf.Max(0.0001f, Mathf.Abs(scale.y)),
+            weaponMuzzleLocal.z / Mathf.Max(0.0001f, Mathf.Abs(scale.z)));
+
+        GameObject obj = new GameObject("Muzzle");
+        obj.transform.SetParent(model.transform, false);
+        obj.transform.localPosition = local;
+        obj.transform.localRotation = Quaternion.identity;
+        muzzle = obj.transform;
     }
 
     private bool IsItemInSlot(EquipmentSlot slot, string uniqueId)
@@ -356,5 +395,7 @@ public class PlayerWeaponController : MonoBehaviour
         weaponAimWorldYaw = 0f;
         weaponAimPitch = 0f;
         weaponPivotLocal = Vector3.zero;
+        weaponMuzzleLocal = Vector3.zero;
+        muzzle = null;
     }
 }

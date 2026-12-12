@@ -82,7 +82,9 @@ public class Projectile : MonoBehaviour
     private void HandleHit(RaycastHit hit)
     {
         // —обственные коллайдеры стрелка пропускаем Ч пул€ летит дальше
-        if (shooterRoot != null && hit.collider.transform.IsChildOf(shooterRoot))
+        Transform hitTransform = hit.collider.transform;
+        if (shooterRoot != null
+            && (hitTransform == shooterRoot || hitTransform.IsChildOf(shooterRoot)))
         {
             transform.position = hit.point + direction * 0.05f;
             return;
