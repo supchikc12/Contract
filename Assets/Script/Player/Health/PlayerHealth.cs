@@ -96,6 +96,7 @@ public class PlayerHealth : MonoBehaviour
     {
         defaultMaxHealth = Mathf.Max(1f, defaultMaxHealth);
         ClampAllParts();
+        EnsureProfiles(); // заполняем дефолтами и в редакторе, чтобы их было видно в инспекторе
     }
 
     private void ClampAllParts()
