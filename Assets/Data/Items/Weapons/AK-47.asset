@@ -35,6 +35,9 @@ MonoBehaviour:
   caliber: 7.62x39
   recoil: 1
   accuracy: 1
+  fireModes: 0000000001000000i
+  defaultFireMode: 0
+  burstCount: 3
   ejectTime: 1.2
   insertTime: 1.5
   adsLocalPosition: {x: -0.528, y: -1.209, z: -0.05}

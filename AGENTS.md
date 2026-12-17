@@ -38,7 +38,7 @@ Assets/
       Items/ItemData/  ItemData, EquippableData, WeaponData, ArmorData, ClothingData,
                        ContainerData, BackpackData, RigData, ConsumableData, ConsumableTarget,
                        AmmoData, MagazineData, WeaponModData, ContainerGridData, ContainerGridValidator,
-                       Item enums (включая ItemCategory)
+                       Item enums (ItemCategory, FireMode и др.)
       Equipment/       EquipmentSlot, EquipmentSlotData, EquipmentSlotsManager
       UI/              ContainerSizeHandler, ScrollRectNoDrag, UIDragHandler,
                        InventoryResponsiveLayout, InventoryContainerDock, ContainerGridVisuals,
@@ -242,12 +242,11 @@ Assets/
 - Оружие (этап 3): **ADS** по ПКМ — FOV 60→45, разброс ×0.3, отдача ×0.6, ходьба ×0.5,
   модель оружия уходит в `adsLocalPosition`; **отдача** — камера (`AddRecoil`) + подброс
   модели оружия (сила из `WeaponData.recoil` × эффекты); **прочность** — `durabilityCostPerShot`,
-  при 0 оружие заклинивает. Временный HUD показывает патроны/перезарядку/ADS/прочность.
-- Стрельба (этап 1): `WeaponShootingController` — ЛКМ, полуавто/авто (`B`),
+  при 0 оружие заклинивает. HUD/прицела оружия нет (мил-сим).
+- Стрельба: `WeaponShootingController` — ЛКМ, режимы огня из `WeaponData`
+  (`fireModes`, `defaultFireMode`, `burstCount`: Single/Auto/Burst), переключение `B`;
   темп и разброс через `WeaponEffectAggregator`; `Projectile` — физическая пуля
   со sweep-проверкой, урон через `BodyPartHealth` (броня/резисты работают).
-  Патроны, магазин в оружии, перезарядка, ADS, отдача и расход целостности —
-  следующие этапы.
 - Оружие в руки: `PlayerWeaponController`, клавиша `1` берёт основное оружие
   (`ItemCategory.Weapon`) из слота и ставит его 3D-модель на `GG/TargetHand`
   (позиция/поворот — `EquippableData.previewLocalPosition/previewLocalEuler`);

@@ -198,7 +198,7 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | Класс | Дополнительные поля |
 |---|---|
 | `EquippableData` | `equipmentSlot`, `previewLocalPosition`, `previewLocalEuler` |
-| `WeaponData` | `weaponClass`, `damage`, `fireRate`, `caliber`, `recoil`, `accuracy`, `ejectTime`, `insertTime`, `adsLocalPosition`, `adsLocalEuler`, `durabilityCostPerShot`, `allowedModSlots` |
+| `WeaponData` | `weaponClass`, `damage`, `fireRate`, `caliber`, `recoil`, `accuracy`, `fireModes`, `defaultFireMode`, `burstCount`, `ejectTime`, `insertTime`, `adsLocalPosition`, `adsLocalEuler`, `durabilityCostPerShot`, `allowedModSlots` |
 | `ArmorData` | `armorSlot`, `armorClass`, `damageReduction` |
 | `ClothingData` | `clothingSlot`, `insulation` |
 | `ContainerData` | `grid` (`ContainerGridData`) |
@@ -236,7 +236,7 @@ Runtime-состояние экземпляра.
 | `data` | `ItemData` | ссылка на ассет |
 | `childrenUI` | GameObject | префаб 2D-версии (для мира) |
 | `currentStack` | int | текущее количество |
-| `fireMode` | int | режим огня оружия: 0 — полуавто, 1 — авто |
+| `fireMode` | `FireMode` | режим огня: Single/Auto/Burst; список и режим по умолчанию — в `WeaponData` |
 | `installedMagazine` | `ItemStateData` | установленный в оружие магазин (снимок с патронами) |
 | `chambered` | bool | есть ли патрон в патроннике |
 | `chamberedAmmo` | `AmmoData` | тип патрона в патроннике |
@@ -687,12 +687,14 @@ Runtime-состояние экземпляра.
 - `playerCamera` ищется автоматически (`GetComponent`), если не задан в инспекторе;
 - в `Update` руки очищаются, если предмет пропал из слота (снят/выброшен).
 
-### 4.1e `Weapons/WeaponShootingController.cs` (233 строки)
+### 4.1e `Weapons/WeaponShootingController.cs` (270 строк)
 
 Стрельба из оружия в руках: темп, разброс, патронник и магазин, отдача и прочность.
 
-- ЛКМ: полуавто (`fireMode = 0`) — по клику, авто (`fireMode = 1`) — пока зажата;
-  переключатель — клавиша `B` (режим хранится в `ItemState.fireMode`).
+- Режимы огня задаются в `WeaponData` (`fireModes`, `defaultFireMode`, `burstCount`):
+  `FireMode.Single` — по клику, `Auto` — пока зажата, `Burst` — очередь из `burstCount`
+  выстрелов. Клавиша `B` переключает по списку `fireModes`; режим хранится в
+  `ItemState.fireMode`, при взятии оружия применяется `defaultFireMode`.
 - Темп: `60 / FireRate`; `FireRate`, `Accuracy`, `Damage` берутся через
   `WeaponEffectAggregator.GetValue` (эффекты оружия и персонажа).
 - Разброс — конус вокруг направления на точку под кроссхейром: `hipSpreadDegrees / Accuracy`.
@@ -702,8 +704,7 @@ Runtime-состояние экземпляра.
 - Патроны: если патронник пуст — `MagazineService.TakeRound` подаёт патрон из установленного
   магазина; магазин пуст — клик впустую. Урон = `damage × AmmoData.damageMultiplier × эффекты`,
   пробитие — `AmmoData.penetration`.
-- Временный `OnGUI`-счётчик «патроны +1 / ёмкость», прогресс перезарядки, ADS и прочность
-  (полный HUD — этап 4).
+- HUD и прицела оружия нет (мил-сим); временный `OnGUI`-счётчик удалён.
 - **ADS** (ПКМ): зум камеры, `adsSpreadFactor = 0.3`, `adsRecoilFactor = 0.6`,
   скорость ходьбы `adsMoveSlow = 0.5`; заблокировано во время перезарядки.
 - **Отдача**: `recoilPitch = 0.8°`, `recoilYaw = 0.35°` × `WeaponData.recoil` × эффекты

@@ -209,6 +209,11 @@ public class PlayerWeaponController : MonoBehaviour
         muzzle = null;
         weaponPivotLocal = ComputeFreeAimPivot(model);
         SetupMuzzle(model);
+
+        ItemInstance equipped = slot.GetEquippedInstance();
+        ItemState equippedState = equipped != null ? equipped.GetItemState() : null;
+        if (equippedState != null) equippedState.ApplyDefaultFireMode(weaponData);
+
         Debug.Log("В руках: " + data.data.itemName);
     }
 

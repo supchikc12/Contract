@@ -13,6 +13,15 @@ public class WeaponData : EquippableData
     public float recoil = 1f;
     public float accuracy = 1f;
 
+    [Header("Режим огня")]
+    [Tooltip("Доступные режимы огня; B переключает по списку")]
+    public List<FireMode> fireModes = new List<FireMode> { FireMode.Single, FireMode.Auto };
+    [Tooltip("Режим огня по умолчанию при взятии оружия")]
+    public FireMode defaultFireMode = FireMode.Single;
+    [Tooltip("Количество выстрелов в очереди для режима Burst")]
+    [Min(1)]
+    public int burstCount = 3;
+
     [Header("Перезарядка")]
     [Tooltip("Время извлечения магазина, секунды")]
     public float ejectTime = 1.2f;

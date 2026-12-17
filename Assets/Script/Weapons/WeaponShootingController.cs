@@ -1,7 +1,8 @@
 using UnityEngine;
 
-// Стрельба из оружия в руках: ЛКМ (полуавто/авто), темп, разброс, патронник,
-// магазин, отдача и прочность. Перезарядка — WeaponReloadController.
+// Стрельба из оружия в руках: ЛКМ, режимы огня из WeaponData (одиночный/
+// автоматический/очередь), темп, разброс, патронник, магазин, отдача и прочность.
+// Перезарядка — WeaponReloadController.
 [DisallowMultipleComponent]
 public class WeaponShootingController : MonoBehaviour
 {
@@ -25,6 +26,7 @@ public class WeaponShootingController : MonoBehaviour
 
     private float cooldown;
     private bool aiming;
+    private int burstRemaining;
 
     private void Awake()
     {
@@ -45,30 +47,67 @@ public class WeaponShootingController : MonoBehaviour
         if (Input.GetKeyDown(KeyCode.B) && weaponController != null && weaponController.IsInHands)
             ToggleFireMode();
 
-        if (cooldown > 0f) return;
-        if (weaponController == null || !weaponController.IsInHands) return;
-
-        // Во время перезарядки не стреляем (выстрел прервал бы стадию)
-        if (reloadController != null && reloadController.IsReloading)
+        if (weaponController == null || !weaponController.IsInHands)
         {
-            cooldown = 0.2f;
+            burstRemaining = 0;
             return;
         }
 
         ItemInstance weapon = weaponController.CurrentWeapon;
-        if (weapon == null) return;
+        if (weapon == null)
+        {
+            burstRemaining = 0;
+            return;
+        }
 
         ItemState state = weapon.GetItemState();
         WeaponData data = state != null ? state.data as WeaponData : null;
-        if (data == null) return;
+        if (state == null || data == null)
+        {
+            burstRemaining = 0;
+            return;
+        }
 
-        bool firePressed = state.fireMode == 0
-            ? Input.GetMouseButtonDown(0)
-            : Input.GetMouseButton(0);
+        state.ApplyDefaultFireMode(data);
+
+        // Во время перезарядки не стреляем (выстрел прервал бы стадию)
+        if (reloadController != null && reloadController.IsReloading)
+        {
+            burstRemaining = 0;
+            cooldown = 0.2f;
+            return;
+        }
+
+        FireMode mode = state.fireMode;
+
+        // Очередь: клик запускает серию, даже если ещё идёт задержка темпа.
+        if (mode == FireMode.Burst && Input.GetMouseButtonDown(0) && burstRemaining <= 0)
+            burstRemaining = Mathf.Max(1, data.burstCount);
+
+        if (cooldown > 0f) return;
+
+        bool firePressed;
+        if (mode == FireMode.Single)
+        {
+            burstRemaining = 0;
+            firePressed = Input.GetMouseButtonDown(0);
+        }
+        else if (mode == FireMode.Auto)
+        {
+            burstRemaining = 0;
+            firePressed = Input.GetMouseButton(0);
+        }
+        else
+        {
+            firePressed = burstRemaining > 0;
+        }
 
         if (!firePressed) return;
 
         Shoot(weapon, data);
+
+        if (mode == FireMode.Burst)
+            burstRemaining = Mathf.Max(0, burstRemaining - 1);
 
         float fireRate = WeaponEffectAggregator.GetValue(weapon, effects, StatType.FireRate, data.fireRate);
         cooldown = 60f / Mathf.Max(1f, fireRate);
@@ -182,43 +221,41 @@ public class WeaponShootingController : MonoBehaviour
     {
         ItemInstance weapon = weaponController.CurrentWeapon;
         ItemState state = weapon != null ? weapon.GetItemState() : null;
-        if (state == null) return;
+        WeaponData data = state != null ? state.data as WeaponData : null;
+        if (state == null || data == null) return;
 
-        state.fireMode = state.fireMode == 0 ? 1 : 0;
-        Debug.Log("Режим огня: " + (state.fireMode == 0 ? "полуавто" : "авто"));
+        state.ApplyDefaultFireMode(data);
+
+        if (data.fireModes == null || data.fireModes.Count <= 1)
+        {
+            Debug.Log("Режим огня: один доступный режим.");
+            return;
+        }
+
+        int current = data.fireModes.IndexOf(state.fireMode);
+        if (current < 0) current = 0;
+
+        for (int i = 1; i <= data.fireModes.Count; i++)
+        {
+            FireMode next = data.fireModes[(current + i) % data.fireModes.Count];
+            if (next == state.fireMode) continue;
+
+            state.fireMode = next;
+            burstRemaining = 0;
+            Debug.Log("Режим огня: " + FireModeName(next, data));
+            return;
+        }
     }
 
-    // Временный счётчик патронов (полноценный HUD — на этапе 4)
-    private void OnGUI()
+    private static string FireModeName(FireMode mode, WeaponData data)
     {
-        if (weaponController == null || !weaponController.IsInHands) return;
-
-        ItemInstance weapon = weaponController.CurrentWeapon;
-        ItemState state = weapon != null ? weapon.GetItemState() : null;
-        if (state == null) return;
-
-        string text;
-        int rounds = MagazineService.GetInstalledRounds(state);
-        int capacity = MagazineService.GetInstalledCapacity(state);
-        string chamberPart = state.chambered ? " +1" : "";
-
-        if (capacity > 0)
-            text = "Патроны: " + rounds + chamberPart + " / " + capacity;
-        else if (state.chambered)
-            text = "Патроны: 1 (ствол)";
-        else
-            text = "Патроны: -";
-
-        if (reloadController != null && reloadController.IsReloading)
-            text += "   Перезарядка " + (reloadController.Stage == 1 ? "(извлечение)" : "(вставка)")
-                + " " + (reloadController.Progress * 100f).ToString("0") + "%";
-
-        if (aiming) text += "   [ADS]";
-
-        text += "   Прочность: " + state.currentDurability.ToString("0.#");
-        if (state.currentDurability <= 0f) text += " (ЗАКЛИНИЛО)";
-
-        GUI.Label(new Rect(20f, Screen.height - 80f, 700f, 30f), text);
+        switch (mode)
+        {
+            case FireMode.Single: return "одиночный";
+            case FireMode.Auto: return "автоматический";
+            case FireMode.Burst: return "очередь (" + Mathf.Max(1, data.burstCount) + ")";
+            default: return mode.ToString();
+        }
     }
 
     // Направление с коническим разбросом вокруг forward

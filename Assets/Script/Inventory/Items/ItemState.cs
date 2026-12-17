@@ -13,8 +13,8 @@ public class ItemState : MonoBehaviour
     public float currentDurability = 100f;
     [Tooltip("ќстаток применений расходника; -1 = ещЄ не инициализировано")]
     public int currentUses = -1;
-    [Tooltip("–ежим огн€: 0 Ч полуавто, 1 Ч авто")]
-    public int fireMode = 1;
+    [Tooltip("–ежим огн€: Single Ч одиночный, Auto Ч автоматический, Burst Ч очередь")]
+    public FireMode fireMode = FireMode.Single;
     [Header("—одержимое контейнера")]
     public List<ItemStateData> containerItems = new List<ItemStateData>();
     [Header("”становленные модификации")]
@@ -25,6 +25,8 @@ public class ItemState : MonoBehaviour
     [System.NonSerialized] public AmmoData chamberedAmmo;
     [Header("”никальна€ информаци€")]
     public string uniqueId;
+
+    [System.NonSerialized] private bool fireModeInitialized;
 
     private void Awake()
     {
@@ -87,6 +89,29 @@ public class ItemState : MonoBehaviour
         this.installedMods = stateData.installedMods != null
             ? new List<ItemStateData>(stateData.installedMods)
             : new List<ItemStateData>();
+        fireModeInitialized = false;
+    }
+
+    // ѕримен€ет режим огн€ по умолчанию из WeaponData, если режим ещЄ не выбран
+    // или текущий не входит в список доступных.
+    public void ApplyDefaultFireMode(WeaponData weapon)
+    {
+        if (weapon == null) return;
+
+        if (weapon.fireModes == null || weapon.fireModes.Count == 0)
+        {
+            fireMode = FireMode.Single;
+            fireModeInitialized = true;
+            return;
+        }
+
+        if (fireModeInitialized && weapon.fireModes.Contains(fireMode))
+            return;
+
+        fireMode = weapon.defaultFireMode;
+        if (!weapon.fireModes.Contains(fireMode))
+            fireMode = weapon.fireModes[0];
+        fireModeInitialized = true;
     }
 
     public bool IsEmptyContainer()
