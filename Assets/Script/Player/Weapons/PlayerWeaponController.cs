@@ -13,6 +13,9 @@ public class PlayerWeaponController : MonoBehaviour
     [SerializeField] private PlayerCamera playerCamera;
     [SerializeField] private KeyCode primaryKey = KeyCode.Alpha1;
     [SerializeField] private ItemCategory weaponCategory = ItemCategory.Weapon;
+    [SerializeField] private KeyCode secondaryKey = KeyCode.Alpha2;
+    [SerializeField] private ItemCategory secondaryWeaponCategory = ItemCategory.LightWeapon;
+    [SerializeField] private WeaponReloadController reloadController;
 
     [Header("Прицеливание и отдача")]
     [SerializeField] private float aimSpeed = 10f;      // Скорость перехода в ADS
@@ -106,6 +109,8 @@ public class PlayerWeaponController : MonoBehaviour
             handAnchor = FindDeep(transform, "TargetHand");
         if (playerCamera == null)
             playerCamera = GetComponent<PlayerCamera>();
+        if (reloadController == null)
+            reloadController = GetComponent<WeaponReloadController>();
     }
 
     private static Transform FindDeep(Transform root, string name)
@@ -126,6 +131,9 @@ public class PlayerWeaponController : MonoBehaviour
         if (Input.GetKeyDown(primaryKey))
             ToggleWeapon(weaponCategory);
 
+        if (Input.GetKeyDown(secondaryKey))
+            ToggleWeapon(secondaryWeaponCategory);
+
         // Оружие в руках исчезло из слота (снято/выброшено) — убираем модель
         if (handModel != null && !IsItemInSlot(currentSlot, handItemId))
             ClearHands();
@@ -134,16 +142,17 @@ public class PlayerWeaponController : MonoBehaviour
     // Берёт оружие из слота или убирает его обратно
     private void ToggleWeapon(ItemCategory category)
     {
-        EquipmentSlot slot = FindSlotFor(category);
-
-        if (handModel != null)
+        if (handModel != null && currentSlot != null && currentSlot.AcceptsCategory(category))
         {
             ClearHands();
             return;
         }
 
+        EquipmentSlot slot = FindSlotFor(category);
         if (slot == null || slot.IsEmpty) return;
 
+        // Переключение primary <-> secondary: старое убрать, новое взять
+        if (handModel != null) ClearHands();
         TakeInHands(slot);
     }
 
@@ -388,6 +397,8 @@ public class PlayerWeaponController : MonoBehaviour
 
     private void ClearHands()
     {
+        if (reloadController != null) reloadController.CancelReload();
+
         if (handModel != null) Destroy(handModel);
 
         handModel = null;

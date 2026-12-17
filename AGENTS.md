@@ -248,9 +248,11 @@ Assets/
   темп и разброс через `WeaponEffectAggregator`; `Projectile` — физическая пуля
   со sweep-проверкой, урон через `BodyPartHealth` (броня/резисты работают).
 - Оружие в руки: `PlayerWeaponController`, клавиша `1` берёт основное оружие
-  (`ItemCategory.Weapon`) из слота и ставит его 3D-модель на `GG/TargetHand`
+  (`ItemCategory.Weapon`) из слота, клавиша `2` — пистолет (`ItemCategory.LightWeapon`);
+  повторное нажатие убирает, другое оружие переключает; при смене перезарядка отменяется
+  (`WeaponReloadController.CancelReload`). Модель ставится на `GG/TargetHand`
   (позиция/поворот — `EquippableData.previewLocalPosition/previewLocalEuler`);
-  повторная `1` убирает обратно. Пока 3D — заглушки; прицел и стрельба позже.
+  повторное нажатие той же клавиши убирает оружие.
 - Иконки предметов можно рендерить из 3D-модели: выделить ItemData и
   `Tools/Contract/Render Item Icon (selected)` — PNG в `Textures/Items/<категория>/<имя>`.
   Ручные иконки подгоняются под ячейки: `Tools/Contract/Fit Item Icon To Cells (selected)`

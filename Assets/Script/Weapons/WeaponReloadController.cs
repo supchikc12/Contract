@@ -22,6 +22,11 @@ public class WeaponReloadController : MonoBehaviour
     public bool IsReloading => stage != 0;
     public int Stage => stage;
 
+    public void CancelReload()
+    {
+        Cancel();
+    }
+
     public float Progress
     {
         get

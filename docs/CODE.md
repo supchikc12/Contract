@@ -642,13 +642,18 @@ Runtime-состояние экземпляра.
   `PlayerMotor.InputEnabled = !open` и закрывает `WeaponModdingUI` при закрытии.
 - `IsOpen` — единая точка проверки для подбора и бара стамины.
 
-### 4.1d `Player/Weapons/PlayerWeaponController.cs` (401 строка)
+### 4.1d `Player/Weapons/PlayerWeaponController.cs` (417 строк)
 
 Берёт оружие в руки из слота экипировки. Клавиша `1` — основное оружие
 (`ItemCategory.Weapon`). Ведёт модель в руках: инерция, свободный доворот вокруг
 приклада, ADS и визуальная отдача.
 
-- `ToggleWeapon(category)` — если в руках пусто, берёт модель из слота; иначе убирает.
+- `ToggleWeapon(category)` — если в руках пусто, берёт модель из слота; если в руках
+  оружие этой же категории — убирает; иначе переключает (убирает старое, берёт новое).
+- Клавиши: `1` — основное (`ItemCategory.Weapon`), `2` — пистолет (`ItemCategory.LightWeapon`).
+  Слоты `WeaponSlotData` и `LightWeaponSlotData` уже есть в `ManagerSlots`.
+- При смене `ClearHands` вызывает `WeaponReloadController.CancelReload()` — перезарядка
+  и блокировка спринта снимаются.
 - Слот ищется по `AcceptsCategory` среди всех `EquipmentSlot`;
 - в руках — `Instantiate(modelPrefab3D)` под `GG/Head/TargetHand` с `previewLocalPosition`/
   `previewLocalEuler` из `EquippableData`; поворот из ассета добавляется к базовому
@@ -724,7 +729,7 @@ Runtime-состояние экземпляра.
   `PlayerHealth.ApplyDamage` (броня/резисты уже работают).
 - Время жизни 5 с, после попадания уничтожается.
 
-### 4.1g `Weapons/WeaponReloadController.cs` (218 строк)
+### 4.1g `Weapons/WeaponReloadController.cs` (223 строки)
 
 Перезарядка в две стадии.
 
@@ -740,6 +745,7 @@ Runtime-состояние экземпляра.
   предмет уничтожается. Только что извлечённый магазин обратно не вставляется.
   Если запасной менее полный, чем установленный, перезарядка отменяется — без ухудшения.
   При прерывании стадия начинается заново; патрон в патроннике сохраняется.
+- `CancelReload()` — публичная отмена (вызывается при смене оружия из `ClearHands`).
 - Прерывания: выстрел (ЛКМ), смена оружия. Спринт на время перезарядки блокируется
   (`PlayerMotor.SprintBlocked`), поэтому R работает и во время бега.
 - Тайминги делятся на `StatType.ReloadSpeed` из `WeaponEffectAggregator`;
