@@ -238,7 +238,11 @@ public class PlayerWeaponController : MonoBehaviour
 
         ItemInstance equipped = slot.GetEquippedInstance();
         ItemState equippedState = equipped != null ? equipped.GetItemState() : null;
-        if (equippedState != null) equippedState.ApplyDefaultFireMode(weaponData);
+        if (equippedState != null)
+        {
+            equippedState.ApplyDefaultFireMode(weaponData);
+            equippedState.EnsureParts(weaponData); // узлы оружия инициализируются при взятии
+        }
 
         weaponAnimation = model.GetComponent<WeaponAnimation>();
         if (weaponAnimation == null) weaponAnimation = model.AddComponent<WeaponAnimation>();

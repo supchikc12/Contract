@@ -15,6 +15,8 @@ public class ItemState : MonoBehaviour
     public int currentUses = -1;
     [Tooltip("Режим огня: Single — одиночный, Auto — автоматический, Burst — очередь")]
     public FireMode fireMode = FireMode.Single;
+    [Header("Узлы оружия (прочность 0–100, только для WeaponData)")]
+    public List<WeaponPartState> parts = new List<WeaponPartState>();
     [Header("Содержимое контейнера")]
     public List<ItemStateData> containerItems = new List<ItemStateData>();
     [Header("Установленные модификации")]
@@ -71,7 +73,10 @@ public class ItemState : MonoBehaviour
             : new List<ItemStateData>(),
             installedMods = this.installedMods != null
             ? new List<ItemStateData>(this.installedMods)
-            : new List<ItemStateData>()
+            : new List<ItemStateData>(),
+            parts = this.parts != null
+            ? new List<WeaponPartState>(this.parts)
+            : new List<WeaponPartState>()
         };
     }
 
@@ -89,6 +94,9 @@ public class ItemState : MonoBehaviour
         this.installedMods = stateData.installedMods != null
             ? new List<ItemStateData>(stateData.installedMods)
             : new List<ItemStateData>();
+        this.parts = stateData.parts != null
+            ? new List<WeaponPartState>(stateData.parts)
+            : new List<WeaponPartState>();
         fireModeInitialized = false;
     }
 
@@ -118,6 +126,97 @@ public class ItemState : MonoBehaviour
     {
         return containerItems == null || containerItems.Count == 0;
     }
+
+    // ---- Узлы оружия ----
+
+    // Инициализирует недостающие узлы (только для оружия).
+    public void EnsureParts(WeaponData weapon)
+    {
+        if (weapon == null) return;
+        if (parts == null) parts = new List<WeaponPartState>();
+
+        foreach (WeaponPartType part in System.Enum.GetValues(typeof(WeaponPartType)))
+        {
+            if (IndexOfPart(part) >= 0) continue;
+            parts.Add(new WeaponPartState { part = part, durability = 100f });
+        }
+    }
+
+    // Изнашивает узлы оружия за выстрел.
+    public void WearParts(WeaponData weapon)
+    {
+        if (weapon == null) return;
+        EnsureParts(weapon);
+
+        float cost = weapon.durabilityCostPerShot;
+        if (cost <= 0f || weapon.wearingParts == null || weapon.wearingParts.Count == 0) return;
+
+        for (int i = 0; i < weapon.wearingParts.Count; i++)
+        {
+            int index = IndexOfPart(weapon.wearingParts[i]);
+            if (index < 0) continue;
+
+            WeaponPartState state = parts[index];
+            state.durability = Mathf.Max(0f, state.durability - cost);
+            parts[index] = state;
+        }
+    }
+
+    // Прочность узла (100, если узла нет).
+    public float GetPartDurability(WeaponPartType part)
+    {
+        int index = IndexOfPart(part);
+        return index >= 0 ? parts[index].durability : 100f;
+    }
+
+    // Полностью чинит узел (прочность -> 100).
+    public void RepairPart(WeaponPartType part)
+    {
+        int index = IndexOfPart(part);
+        if (index < 0) return;
+
+        WeaponPartState state = parts[index];
+        state.durability = 100f;
+        parts[index] = state;
+    }
+
+    // Минимальная прочность среди узлов (100, если узлов нет).
+    public float MinPartDurability
+    {
+        get
+        {
+            if (parts == null || parts.Count == 0) return 100f;
+            float min = 100f;
+            for (int i = 0; i < parts.Count; i++)
+                min = Mathf.Min(min, parts[i].durability);
+            return min;
+        }
+    }
+
+    // Клин: любая деталь изношена ниже порога.
+    public bool IsJammed
+    {
+        get
+        {
+            if (parts == null) return false;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                if (parts[i].durability < WeaponPartState.JamThreshold)
+                    return true;
+            }
+            return false;
+        }
+    }
+
+    private int IndexOfPart(WeaponPartType part)
+    {
+        if (parts == null) return -1;
+        for (int i = 0; i < parts.Count; i++)
+        {
+            if (parts[i].part == part) return i;
+        }
+        return -1;
+    }
 }
 
 // Структура для передачи данных между компонентами (без MonoBehaviour)
@@ -134,4 +233,6 @@ public struct ItemStateData
     [System.NonSerialized] public List<ItemStateData> containerItems;
     // Установленные модификации оружия (только runtime)
     [System.NonSerialized] public List<ItemStateData> installedMods;
+    // Износ узлов оружия (сохраняемое состояние)
+    public List<WeaponPartState> parts;
 }

@@ -139,10 +139,10 @@ public class WeaponShootingController : MonoBehaviour
 
         ItemState state = weapon.GetItemState();
 
-        // Нулевая прочность — оружие заклинило
-        if (state.currentDurability <= 0f)
+        // Клин: какая-то деталь изношена ниже порога (50%).
+        if (state.IsJammed)
         {
-            Debug.Log("Оружие заклинило: нулевая прочность.");
+            Debug.Log("Оружие клинит: деталь изношена ниже 50%.");
             if (weaponAudio != null) weaponAudio.PlayDryFire();
             return;
         }
@@ -209,8 +209,8 @@ public class WeaponShootingController : MonoBehaviour
         if (weaponController != null)
             weaponController.AddKick(Mathf.Clamp(recoil * factor, 0.2f, 1.5f));
 
-        // Расход прочности
-        state.currentDurability = Mathf.Max(0f, state.currentDurability - data.durabilityCostPerShot);
+        // Износ узлов оружия
+        state.WearParts(data);
 
         // Выстрел сделан; подаём следующий патрон из магазина
         state.chambered = false;

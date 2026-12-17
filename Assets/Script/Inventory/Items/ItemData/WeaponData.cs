@@ -34,9 +34,15 @@ public class WeaponData : EquippableData
     [Tooltip("Поворот оружия в руках при прицеливании")]
     public Vector3 adsLocalEuler;
 
-    [Header("Прочность")]
+    [Header("Прочность и узлы")]
     [Tooltip("Расход прочности за выстрел")]
     public float durabilityCostPerShot = 0.05f;
+
+    [Tooltip("Узлы, изнашиваемые за выстрел")]
+    public List<WeaponPartType> wearingParts = new List<WeaponPartType>
+    {
+        WeaponPartType.Barrel, WeaponPartType.Bolt, WeaponPartType.Feed, WeaponPartType.Trigger
+    };
 
     [Header("Модификации")]
     public List<WeaponModSlotType> allowedModSlots = new List<WeaponModSlotType>();

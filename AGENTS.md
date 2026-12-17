@@ -244,8 +244,10 @@ Assets/
   Временный счётчик патронов — `OnGUI` в `WeaponShootingController` (полный HUD — этап 4).
 - Оружие (этап 3): **ADS** по ПКМ — FOV 60→45, разброс ×0.3, отдача ×0.6, ходьба ×0.5,
   модель оружия уходит в `adsLocalPosition`; **отдача** — камера (`AddRecoil`) + подброс
-  модели оружия (сила из `WeaponData.recoil` × эффекты); **прочность** — `durabilityCostPerShot`,
-  при 0 оружие заклинивает. HUD/прицела оружия нет (мил-сим).
+  модели оружия (сила из `WeaponData.recoil` × эффекты); **прочность** — 5 узлов
+  (`WeaponPartType`), за выстрел изнашиваются `WeaponData.wearingParts` на
+  `durabilityCostPerShot`; клин, когда любая деталь ниже 50% (`WeaponPartState.JamThreshold`).
+  HUD/прицела оружия нет (мил-сим).
 - Стрельба: `WeaponShootingController` — ЛКМ, режимы огня из `WeaponData`
   (`fireModes`, `defaultFireMode`, `burstCount`: Single/Auto/Burst), переключение `B`;
   темп и разброс через `WeaponEffectAggregator`; `Projectile` — физическая пуля
