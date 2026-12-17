@@ -707,7 +707,7 @@ Runtime-состояние экземпляра.
   выстрелов. Клавиша `B` переключает по списку `fireModes`; режим хранится в
   `ItemState.fireMode`, при взятии оружия применяется `defaultFireMode`.
 - Темп: `60 / FireRate`; `FireRate`, `Accuracy`, `Damage` берутся через
-  `WeaponEffectAggregator.GetValue` (эффекты оружия и персонажа).
+  `WeaponEffectAggregator.GetValue` (эффекты оружия, установленные моды и персонаж).
 - Разброс — конус вокруг направления на точку под кроссхейром: `hipSpreadDegrees / Accuracy`.
 - Выстрел — `Projectile.Fire` из `PlayerWeaponController.Muzzle`; направление — в точку
   под кроссхейром (луч из камеры), чтобы пуля из смещённого дула сходилась с прицелом.
@@ -1515,7 +1515,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 | `EffectZone.cs` | `EffectZone` | триггер-зона: эффект на персонажа или часть тела, снятие по выходу |
 | `EffectDatabase.cs` | `EffectDatabase` | поиск `EffectDefinition` по id для сохранения |
 | `EffectSaveController.cs` | `EffectSaveController` | JSON-сохранение/загрузка активных эффектов, клавиши F8/F9 |
-| `WeaponEffectAggregator.cs` | `WeaponEffectAggregator` | эффекты оружия + глобальные эффекты персонажа |
+| `WeaponEffectAggregator.cs` | `WeaponEffectAggregator` | эффекты оружия + моды + эффекты персонажа |
 
 ### Как работает
 
@@ -1526,7 +1526,8 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 - `CharacterEffectAggregator.GetValue` складывает модификаторы со всех частей тела и
   надетых предметов. Два перелома ног по `-20%` дают `-40%` скорости.
 - Оружие в агрегатор персонажа не входит: оружейные статы читаются через
-  `WeaponEffectAggregator`, который складывает receiver оружия и глобальные эффекты персонажа.
+  `WeaponEffectAggregator`, который складывает receiver оружия, установленные моды
+  и глобальные эффекты персонажа.
 - `ItemInstance` реализует `IEffectTarget`; `TargetMask` зависит от категории:
   оружие → `Weapon`, контейнер → `Item|Container`, остальное → `Item`.
 - `EquippableData.effects` применяются к receiver предмета при экипировке и снимаются
@@ -1774,7 +1775,9 @@ UTF-8-файлов среди скриптов нет; 5 файлов содер
   `containerItems` и `installedMods` в `ItemStateData` помечены `[NonSerialized]`.
 - `EventSystem` на `StandaloneInputModule`; при переходе на Input System заменить на
   `InputSystemUIInputModule`, иначе UI перестанет реагировать.
-- У модификаций оружия пока нет числовых статов: `WeaponModData.statModifiers` — только задел.
+- У модификаций оружия числовые статы считаются: `WeaponModData.statModifiers` (общий
+  `StatModifier`) складываются в `WeaponEffectAggregator`. Визуальная сборка на `Socket_*`
+  ждёт модель с сокетами.
 
 ### 8.4 Архитектурные замечания
 
@@ -1827,7 +1830,8 @@ UTF-8-файлов среди скриптов нет; 5 файлов содер
 ### 10.1 Модификации оружия
 
 - `WeaponModSlotType` — `Scope`, `Muzzle`, `Stock`, `Grip`, `Underbarrel`, `SideLeft`, `SideRight`.
-- `WeaponModData : ItemData` — тип слота, список совместимых `id`, задел `statModifiers`.
+- `WeaponModData : ItemData` — тип слота, список совместимых `id`, `statModifiers`
+  (общий `StatModifier`: `StatType` + `Add`/`Multiply` + значение).
 - Мод — обычный предмет `ItemCategory.WeaponMod` с 2D/3D-префабами и иконкой.
 - Установленные моды хранятся в `ItemState.installedMods` как `ItemStateData` (runtime, `[NonSerialized]`).
   Отдельных UI-объектов у установленных модов нет: окно модификации строит иконки из данных.

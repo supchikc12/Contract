@@ -318,8 +318,10 @@ Assets/
 - `Serialization depth limit 10 exceeded at 'ItemStateData.data'` — **исправлено**:
   `containerItems` и `installedMods` в `ItemStateData` помечены `[NonSerialized]`;
   это runtime-данные, а не сохраняемое состояние.
-- Модификации оружия пока без числовых статов: `WeaponModData.statModifiers` — задел,
-  расчёт урона/отдачи/точности/эргономики не реализован.
+- Модификации оружия дают числовые статы: `WeaponModData.statModifiers` (общий
+  `StatModifier`: `StatType` + `Add`/`Multiply` + значение) складываются в
+  `WeaponEffectAggregator` и влияют на `Damage`/`FireRate`/`Recoil`/`Accuracy`/
+  `ReloadSpeed`. Визуальная сборка модов на `Socket_*` пока не сделана (см. ниже).
 - Предметы-заглушки модов и разгрузки лежат в сцене в `WeaponMods_Placeholders`;
   после появления настоящих моделей их нужно заменить.
 - `EventSystem` использует `StandaloneInputModule` (старый Input Manager). Если проект

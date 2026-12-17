@@ -12,16 +12,9 @@ public class WeaponModData : ItemData
     [Tooltip("Пусто — модификация подходит к любому оружию")]
     public List<string> compatibleWeaponIds = new List<string>();
 
-    [Header("Будущие характеристики")]
-    [Tooltip("Задел под систему статов; сейчас не используется")]
+    [Header("Характеристики")]
+    [Tooltip("Модификаторы статов оружия: Damage, FireRate, Recoil, Accuracy, ReloadSpeed")]
     public List<StatModifier> statModifiers = new List<StatModifier>();
-
-    [System.Serializable]
-    public class StatModifier
-    {
-        public string statId;
-        public float value;
-    }
 
     public bool CanInstallOn(ItemData weaponData)
     {
