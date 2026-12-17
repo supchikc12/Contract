@@ -36,6 +36,9 @@ public class PlayerWeaponController : MonoBehaviour
     private GameObject handModel;
     private string handItemId;
 
+    private WeaponAudio weaponAudio;
+    private WeaponAnimation weaponAnimation;
+
     private Vector3 previewLocalPosition;
     private Vector3 previewLocalEuler;
     private Vector3 adsLocalPosition;
@@ -65,6 +68,9 @@ public class PlayerWeaponController : MonoBehaviour
 
     // Точка вылета пули; создаётся по геометрии, если в префабе нет Muzzle.
     public Transform Muzzle => muzzle;
+
+    // Компонент-заглушка анимаций текущего оружия в руках.
+    public WeaponAnimation WeaponAnimation => weaponAnimation;
 
     // Оружие в руках и его сглаженное направление готово
     public bool HasAimRotation => handModel != null && followReady;
@@ -111,6 +117,7 @@ public class PlayerWeaponController : MonoBehaviour
             playerCamera = GetComponent<PlayerCamera>();
         if (reloadController == null)
             reloadController = GetComponent<WeaponReloadController>();
+        weaponAudio = WeaponAudio.Ensure(gameObject);
     }
 
     private static Transform FindDeep(Transform root, string name)
@@ -223,12 +230,20 @@ public class PlayerWeaponController : MonoBehaviour
         ItemState equippedState = equipped != null ? equipped.GetItemState() : null;
         if (equippedState != null) equippedState.ApplyDefaultFireMode(weaponData);
 
+        weaponAnimation = model.GetComponent<WeaponAnimation>();
+        if (weaponAnimation == null) weaponAnimation = model.AddComponent<WeaponAnimation>();
+        weaponAnimation.PlayDraw();
+        if (weaponAudio != null) weaponAudio.PlayDraw();
+
         Debug.Log("В руках: " + data.data.itemName);
     }
 
     private void LateUpdate()
     {
         if (handModel == null || handAnchor == null) return;
+
+        if (weaponAnimation != null)
+            weaponAnimation.SetSprint(playerCamera != null && playerCamera.IsSprinting);
 
         aimBlend = Mathf.MoveTowards(aimBlend, aiming ? 1f : 0f, aimSpeed * Time.deltaTime);
         kick = Mathf.MoveTowards(kick, 0f, kickRecovery * Time.deltaTime);
@@ -399,6 +414,9 @@ public class PlayerWeaponController : MonoBehaviour
     {
         if (reloadController != null) reloadController.CancelReload();
 
+        if (weaponAnimation != null) weaponAnimation.PlayHolster();
+        if (weaponAudio != null) weaponAudio.PlayHolster();
+
         if (handModel != null) Destroy(handModel);
 
         handModel = null;
@@ -413,5 +431,6 @@ public class PlayerWeaponController : MonoBehaviour
         weaponPivotLocal = Vector3.zero;
         weaponMuzzleLocal = Vector3.zero;
         muzzle = null;
+        weaponAnimation = null;
     }
 }

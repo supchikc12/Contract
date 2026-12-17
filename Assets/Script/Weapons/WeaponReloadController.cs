@@ -19,6 +19,8 @@ public class WeaponReloadController : MonoBehaviour
     // не вставить обратно только что вынутый магазин.
     private ItemInstance reloadMagazine;
 
+    private WeaponAudio weaponAudio;
+
     public bool IsReloading => stage != 0;
     public int Stage => stage;
 
@@ -41,6 +43,7 @@ public class WeaponReloadController : MonoBehaviour
         weaponController = GetComponent<PlayerWeaponController>();
         effects = GetComponent<CharacterEffectAggregator>();
         motor = GetComponent<PlayerMotor>();
+        weaponAudio = WeaponAudio.Ensure(gameObject);
     }
 
     private void Update()
@@ -124,6 +127,10 @@ public class WeaponReloadController : MonoBehaviour
             Destroy(spare.gameObject);
 
             Debug.Log("ѕерезар€дка: вставлен магазин, патронов " + rounds + ".");
+
+            if (weaponAudio != null) weaponAudio.PlayReloadInsert();
+            if (weaponController != null && weaponController.WeaponAnimation != null)
+                weaponController.WeaponAnimation.PlayReloadInsert();
         }
 
         Cancel();
@@ -162,6 +169,10 @@ public class WeaponReloadController : MonoBehaviour
         Debug.Log(hasInstalled
             ? "ѕерезар€дка: извлечение магазина..."
             : "ѕерезар€дка: вставка магазина...");
+
+        if (weaponAudio != null) weaponAudio.PlayReloadStart();
+        if (weaponController != null && weaponController.WeaponAnimation != null)
+            weaponController.WeaponAnimation.PlayReloadStart();
     }
 
     // «апасной магазин: совместимый калибр, с патронами, не оружие в руках.

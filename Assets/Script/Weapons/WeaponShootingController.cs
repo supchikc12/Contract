@@ -28,6 +28,8 @@ public class WeaponShootingController : MonoBehaviour
     private bool aiming;
     private int burstRemaining;
 
+    private WeaponAudio weaponAudio;
+
     private void Awake()
     {
         weaponController = GetComponent<PlayerWeaponController>();
@@ -36,6 +38,7 @@ public class WeaponShootingController : MonoBehaviour
         playerCamera = GetComponent<PlayerCamera>();
         motor = GetComponent<PlayerMotor>();
         shooterRoot = transform;
+        weaponAudio = WeaponAudio.Ensure(gameObject);
     }
 
     private void Update()
@@ -140,6 +143,7 @@ public class WeaponShootingController : MonoBehaviour
         if (state.currentDurability <= 0f)
         {
             Debug.Log("Оружие заклинило: нулевая прочность.");
+            if (weaponAudio != null) weaponAudio.PlayDryFire();
             return;
         }
 
@@ -150,6 +154,7 @@ public class WeaponShootingController : MonoBehaviour
         if (!state.chambered)
         {
             Debug.Log("Клик впустую: нет патронов.");
+            if (weaponAudio != null) weaponAudio.PlayDryFire();
             return;
         }
 
@@ -188,6 +193,10 @@ public class WeaponShootingController : MonoBehaviour
         float damage = WeaponEffectAggregator.GetValue(weapon, effects, StatType.Damage, baseDamage);
 
         Projectile.Fire(spawnPosition, direction, bulletSpeed, damage, penetration, shooterRoot);
+
+        if (weaponAudio != null) weaponAudio.PlayShot();
+        if (weaponController != null && weaponController.WeaponAnimation != null)
+            weaponController.WeaponAnimation.PlayFire();
 
         // Отдача: камера + визуальный подброс оружия
         float recoil = WeaponEffectAggregator.GetValue(weapon, effects, StatType.Recoil, data.recoil);

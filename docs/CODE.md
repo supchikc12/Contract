@@ -131,9 +131,11 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `Player/Movement/PlayerCamera.cs` | `PlayerCamera` | обзор и камера | мышь, голова/тело, наклон, шаговая тряска, прыжок/приземление |
 | `Player/Interaction/PlayerInventoryToggle.cs` | `PlayerInventoryToggle` | окно инвентаря | `I`, курсор, блокировка ввода движения, закрытие окна модификаций |
 | `Player/Weapons/PlayerWeaponController.cs` | `PlayerWeaponController` | оружие в руках | клавиша `1`: модель из слота на `GG/TargetHand` и обратно |
-| `Weapons/WeaponShootingController.cs` | `WeaponShootingController` | стрельба | ЛКМ, темп `fireRate`, разброс, полуавто/авто (`B`) |
+| `Weapons/WeaponShootingController.cs` | `WeaponShootingController` | стрельба | ЛКМ, темп `fireRate`, разброс, режимы огня из `WeaponData` (`B`) |
 | `Weapons/Projectile.cs` | `Projectile` | пуля | полёт со sweep-проверкой, урон частям тела |
 | `Weapons/WeaponReloadController.cs` | `WeaponReloadController` | перезарядка | две стадии: извлечь/вставить, прерывания |
+| `Weapons/WeaponAudio.cs` | `WeaponAudio` | звук оружия | заглушки: выстрел/сухой клик/перезарядка/доставание |
+| `Weapons/WeaponAnimation.cs` | `WeaponAnimation` | анимации оружия | триггеры/параметры Animator (заглушка) |
 | `Player/Interaction/PlayerPickupController.cs` | `PlayerPickupController` | подбор предметов | raycast из камеры, клавиша `E`, подсказка |
 | `Player/Health/BodyPartType.cs` | `BodyPartType` | зоны тела | enum из 16 зон: голова, шея, торс, таз, конечности |
 | `Player/Health/PlayerHealth.cs` | `PlayerHealth`, `BodyPartState` | здоровье игрока | хп всех зон, урон/лечение/сброс, события; не знает о модели |
@@ -476,6 +478,8 @@ Runtime-состояние экземпляра.
 | `Weapons/WeaponShootingController.cs` | `WeaponShootingController` | 4.1e |
 | `Weapons/Projectile.cs` | `Projectile` | 4.1f |
 | `Weapons/WeaponReloadController.cs` | `WeaponReloadController` | 4.1g |
+| `Weapons/WeaponAudio.cs` | `WeaponAudio` | 4.1h |
+| `Weapons/WeaponAnimation.cs` | `WeaponAnimation` | 4.1i |
 | `Inventory/Core/InventoryManager.cs` | `InventoryManager` | 4.2 |
 | `Inventory/Core/InventoryStorage.cs` | `InventoryStorage` | 4.2a |
 | `Inventory/UI/InventoryContainerDock.cs` | `InventoryContainerDock` | 4.2b |
@@ -642,7 +646,7 @@ Runtime-состояние экземпляра.
   `PlayerMotor.InputEnabled = !open` и закрывает `WeaponModdingUI` при закрытии.
 - `IsOpen` — единая точка проверки для подбора и бара стамины.
 
-### 4.1d `Player/Weapons/PlayerWeaponController.cs` (417 строк)
+### 4.1d `Player/Weapons/PlayerWeaponController.cs` (436 строк)
 
 Берёт оружие в руки из слота экипировки. Клавиша `1` — основное оружие
 (`ItemCategory.Weapon`). Ведёт модель в руках: инерция, свободный доворот вокруг
@@ -654,6 +658,8 @@ Runtime-состояние экземпляра.
   Слоты `WeaponSlotData` и `LightWeaponSlotData` уже есть в `ManagerSlots`.
 - При смене `ClearHands` вызывает `WeaponReloadController.CancelReload()` — перезарядка
   и блокировка спринта снимаются.
+- Доставание/убирание: `WeaponAnimation.PlayDraw/PlayHolster` и `WeaponAudio.PlayDraw/PlayHolster`;
+  в спринте `WeaponAnimation.SetSprint` ставит параметр (пока no-op без Animator).
 - Слот ищется по `AcceptsCategory` среди всех `EquipmentSlot`;
 - в руках — `Instantiate(modelPrefab3D)` под `GG/Head/TargetHand` с `previewLocalPosition`/
   `previewLocalEuler` из `EquippableData`; поворот из ассета добавляется к базовому
@@ -692,7 +698,7 @@ Runtime-состояние экземпляра.
 - `playerCamera` ищется автоматически (`GetComponent`), если не задан в инспекторе;
 - в `Update` руки очищаются, если предмет пропал из слота (снят/выброшен).
 
-### 4.1e `Weapons/WeaponShootingController.cs` (270 строк)
+### 4.1e `Weapons/WeaponShootingController.cs` (279 строк)
 
 Стрельба из оружия в руках: темп, разброс, патронник и магазин, отдача и прочность.
 
@@ -706,6 +712,8 @@ Runtime-состояние экземпляра.
 - Выстрел — `Projectile.Fire` из `PlayerWeaponController.Muzzle`; направление — в точку
   под кроссхейром (луч из камеры), чтобы пуля из смещённого дула сходилась с прицелом.
   Попадания в собственные коллайдеры игрока при поиске точки игнорируются.
+- Звук/анимация: `WeaponAudio.PlayShot` + `WeaponAnimation.PlayFire` после выстрела;
+  сухой клик (`PlayDryFire`) при пустом магазине или клине.
 - Патроны: если патронник пуст — `MagazineService.TakeRound` подаёт патрон из установленного
   магазина; магазин пуст — клик впустую. Урон = `damage × AmmoData.damageMultiplier × эффекты`,
   пробитие — `AmmoData.penetration`.
@@ -729,7 +737,7 @@ Runtime-состояние экземпляра.
   `PlayerHealth.ApplyDamage` (броня/резисты уже работают).
 - Время жизни 5 с, после попадания уничтожается.
 
-### 4.1g `Weapons/WeaponReloadController.cs` (223 строки)
+### 4.1g `Weapons/WeaponReloadController.cs` (234 строки)
 
 Перезарядка в две стадии.
 
@@ -746,10 +754,26 @@ Runtime-состояние экземпляра.
   Если запасной менее полный, чем установленный, перезарядка отменяется — без ухудшения.
   При прерывании стадия начинается заново; патрон в патроннике сохраняется.
 - `CancelReload()` — публичная отмена (вызывается при смене оружия из `ClearHands`).
+- Звук/анимация: `WeaponAudio.PlayReloadStart/PlayReloadInsert` и
+  `WeaponAnimation.PlayReloadStart/PlayReloadInsert`.
 - Прерывания: выстрел (ЛКМ), смена оружия. Спринт на время перезарядки блокируется
   (`PlayerMotor.SprintBlocked`), поэтому R работает и во время бега.
 - Тайминги делятся на `StatType.ReloadSpeed` из `WeaponEffectAggregator`;
   шаг времени ограничен `Min(Time.deltaTime, 0.1)`, чтобы фриз кадра не проскакивал стадии.
+
+### 4.1h `Weapons/WeaponAudio.cs` (50 строк)
+
+Звуковые заглушки оружия. Добавляется автоматически на `Player` через
+`WeaponAudio.Ensure(gameObject)`. Поля — `AudioClip` для выстрела, сухого клика,
+двух стадий перезарядки и доставания/убирания; если клип пуст — тишина.
+`AudioSource` создаётся в `Awake` (2D, `playOnAwake = false`).
+
+### 4.1i `Weapons/WeaponAnimation.cs` (42 строки)
+
+Заглушка анимаций оружия. Кладётся на 3D-модель оружия в руках. Если на модели есть
+`Animator`, дергает триггеры `Fire`/`ReloadStart`/`ReloadInsert`/`Draw`/`Holster` и
+параметр `Sprint` (имена настраиваются в инспекторе); без `Animator` — no-op.
+Реальные клипы подключатся позже.
 
 ### 4.2 `Inventory/Core/InventoryManager.cs` (139 строк)
 

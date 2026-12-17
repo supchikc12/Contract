@@ -23,7 +23,8 @@ Assets/
       Interaction/     PlayerPickupController (подбор по E), PlayerInventoryToggle (I, курсор)
       Weapons/         PlayerWeaponController (оружие в руках, клавиша 1)
       Health/          PlayerHealth, BodyPartHealth, BodyPartType, BodyPartInspectionUI
-    Weapons/           Projectile, WeaponShootingController, WeaponReloadController
+    Weapons/           Projectile, WeaponShootingController, WeaponReloadController,
+                        WeaponAudio, WeaponAnimation (заглушки звука и анимаций)
     Effects/
       Core/            StatType, StatModifier, EffectDefinition, EffectTargetMask,
                        EffectTargets, EffectVisibility, EffectTag, IEffectTarget,
