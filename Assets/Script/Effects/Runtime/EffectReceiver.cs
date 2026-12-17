@@ -20,7 +20,7 @@ public class EffectReceiver
 
     public IReadOnlyList<ActiveEffect> Active => active;
 
-    public bool Apply(EffectDefinition definition, UnityEngine.Object source = null, int stacks = 1)
+    public bool Apply(EffectDefinition definition, UnityEngine.Object source = null, int stacks = 1, float tickScale = 1f)
     {
         if (definition == null || owner == null) return false;
 
@@ -54,6 +54,7 @@ public class EffectReceiver
 
             existing.RemainingTime = Mathf.Max(0f, definition.duration);
             existing.Permanent = definition.duration <= 0f;
+            existing.TickScale = tickScale;
             EffectsChanged?.Invoke();
             return true;
         }
@@ -67,6 +68,7 @@ public class EffectReceiver
             Permanent = definition.duration <= 0f,
             Discovered = IsInitiallyDiscovered(definition),
             TargetMask = owner.TargetMask,
+            TickScale = tickScale,
             PeriodicTimers = new float[definition.periodicEffects != null
                 ? definition.periodicEffects.Count
                 : 0]

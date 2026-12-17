@@ -532,7 +532,7 @@ Runtime-состояние экземпляра.
 | `Player/Body/PlayerProceduralBody.cs` | `PlayerProceduralBody` | 4.22 |
 | `Player/Body/PlayerAnimationDriver.cs` | `PlayerAnimationDriver` | 4.22a |
 | `Player/Health/BodyPartType.cs` | `BodyPartType` | 4.23 |
-| `Player/Health/PlayerHealth.cs` | `PlayerHealth`, `BodyPartState` | 4.24 |
+| `Player/Health/PlayerHealth.cs` | `PlayerHealth`, `BodyPartState`, `BodyPartProfile` | 4.24 |
 | `Player/Health/BodyPartHealth.cs` | `BodyPartHealth` | 4.25 |
 | `Player/Health/BodyPartInspectionUI.cs` | `BodyPartInspectionUI` | 4.26 |
 | `Effects/Core/StatType.cs` | `StatType` | 4.27 |
@@ -698,7 +698,7 @@ Runtime-состояние экземпляра.
 - `playerCamera` ищется автоматически (`GetComponent`), если не задан в инспекторе;
 - в `Update` руки очищаются, если предмет пропал из слота (снят/выброшен).
 
-### 4.1e `Weapons/WeaponShootingController.cs` (279 строк)
+### 4.1e `Weapons/WeaponShootingController.cs` (278 строк)
 
 Стрельба из оружия в руках: темп, разброс, патронник и магазин, отдача и прочность.
 
@@ -715,8 +715,9 @@ Runtime-состояние экземпляра.
 - Звук/анимация: `WeaponAudio.PlayShot` + `WeaponAnimation.PlayFire` после выстрела;
   сухой клик (`PlayDryFire`) при пустом магазине или клине.
 - Патроны: если патронник пуст — `MagazineService.TakeRound` подаёт патрон из установленного
-  магазина; магазин пуст — клик впустую. Урон = `damage × AmmoData.damageMultiplier × эффекты`,
-  пробитие — `AmmoData.penetration`.
+  магазина; магазин пуст — клик впустую. Урон = `damage × AmmoData.damageMultiplier × эффекты`;
+  в пулю передаётся `AmmoData` целиком (падение урона, фрагментация, кровотечение и износ
+  брони считаются в `Projectile`).
 - HUD и прицела оружия нет (мил-сим); временный `OnGUI`-счётчик удалён.
 - **ADS** (ПКМ): зум камеры, `adsSpreadFactor = 0.3`, `adsRecoilFactor = 0.6`,
   скорость ходьбы `adsMoveSlow = 0.5`; заблокировано во время перезарядки.
@@ -725,17 +726,25 @@ Runtime-состояние экземпляра.
 - **Прочность**: за выстрел `WeaponData.durabilityCostPerShot`; при `currentDurability <= 0`
   оружие заклинивает (стрельба блокируется до ремонта).
 
-### 4.1f `Weapons/Projectile.cs` (107 строк)
+### 4.1f `Weapons/Projectile.cs` (171 строк)
 
-Физическая пуля (заглушка-сфера без коллайдера).
+Физическая пуля (заглушка-сфера без коллайдера). На попадании считает урон по цепочке:
+пробитие → падение с дистанцией → фрагментация → `DamageInfo` в `BodyPartHealth`.
 
-- `Fire(position, direction, speed, damage, penetration, shooterRoot)` — создаёт пулю.
+- `Fire(position, direction, speed, damage, ammo, shooterRoot)` — создаёт пулю; `ammo` —
+  `AmmoData` патрона (если null — нейтральные значения).
 - Полёт в `Update` с `Physics.SphereCast` на шаг `speed * dt` (без туннелирования),
-  `QueryTriggerInteraction.Collide`, слои UI (3, 5, 6, 7) исключены.
-- Свои коллайдеры (`shooterRoot`) пропускаются — пуля летит дальше.
-- Попадание: `BodyPartHealth` → `DamageInfo(Ballistic, part, penetration)` →
-  `PlayerHealth.ApplyDamage` (броня/резисты уже работают).
-- Время жизни 5 с, после попадания уничтожается.
+  `QueryTriggerInteraction.Collide`, слои UI (3, 5, 6, 7) исключены; `travelledDistance`
+  копится для falloff.
+- Свои коллайдеры (`shooterRoot`) пропускаются; `TerrainCollider` (земля) не пробивается.
+- Пробитие стен: расход `ObstaclePenetrationCost = 1` на препятствие, урон после пробития
+  умножается на `PenetrationDamageRetention = 0.6`; остаток пробития уходит в
+  `DamageInfo.penetration` для брони.
+- Падение урона: линейно от `damageFalloffStart` (полный) до `damageFalloffEnd`
+  (`minDamagePercent`). Фрагментация: шанс `fragmentChance` + `fragmentBonus` доп. урона.
+- Попадание в тело: `DamageInfo(Ballistic, part)` с `penetration`, `armorDamage`
+  (`AmmoData.armorDamagePerHit`), `bleedChance` → `PlayerHealth.ApplyDamage`.
+- Время жизни 5 с; после попадания в тело или нехватки пробития уничтожается.
 
 ### 4.1g `Weapons/WeaponReloadController.cs` (234 строки)
 
@@ -1432,17 +1441,22 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 Центральное состояние здоровья игрока; не зависит от модели и коллайдеров.
 
 - Поля: `bodyParts` (список `BodyPartState { part, maxHealth, currentHealth }`),
-  `defaultMaxHealth = 100`.
-- `EnsureAllParts` в `Awake` добавляет недостающие зоны; `FillAllParts` пересоздаёт все 16
-  с `defaultMaxHealth`; `Reset` делает это при добавлении компонента.
+  `defaultMaxHealth = 100`; `profiles` — список `BodyPartProfile { part, damageMultiplier,
+  vital, bleedSeverity }` (настраивается в инспекторе).
+- `EnsureAllParts`/`EnsureProfiles` в `Awake` добавляют недостающие зоны и профили с дефолтами
+  (голова ×3/vital, шея ×2.5/vital, торс ×1/vital, конечности ×0.6, кисти/стопы ×0.5;
+  обильность кровотечения выше у шеи/торса).
 - API: `GetHealth`, `GetMaxHealth`, `GetHealthPercent`, `IsAlive`, `ApplyDamage`, `Heal`,
-  `SetHealth`, `ResetAll`, `TotalHealth`, `TotalMaxHealth`.
-- Перегрузка `ApplyDamage(part, DamageInfo)` применяет броню и сопротивления:
-  `Ballistic`/`Blunt` проходят через `GetArmorReduction`, затем через
-  `GetResistance(DamageType, part)`; итог уходит в `SetHealth`.
-- События: `HealthChanged(part, current, max)` при изменении, `PartDied(part)` при переходе
-  из > 0 в 0. Общей смерти игрока пока нет — это решается позже.
-- Значения по умолчанию — 100 на зону; в инспекторе можно задать разные `maxHealth`.
+  `SetHealth`, `ResetAll`, `TotalHealth`, `TotalMaxHealth`; профили — `GetProfile`,
+  `GetDamageMultiplier`, `IsVital`, `GetBleedSeverity`.
+- Перегрузка `ApplyDamage(part, DamageInfo)`: 1) броня `ResolveArmor` (класс против пробития),
+  2) резист `GetResistance`, 3) множитель части тела, 4) кровотечение `TryApplyBleeding`
+  (вероятность из `DamageInfo.bleedChance`, обильность — `bleedSeverity` зоны).
+- Смерть: обнуление vital-зоны (голова/шея/торс) → `IsDead = true` + событие `Death`.
+- Заглушки конечностей: `BrokenArmCount`/`BrokenLegCount` по ключевым сегментам
+  (`*UpperArm`, `*Thigh`). Одна рука — тяжелее целиться, обе — не держать оружие;
+  одна нога — хромота (без спринта), обе — только ползком.
+- События: `HealthChanged`, `PartDied`, `Death`; `ResetAll` сбрасывает и `IsDead`.
 
 ### 4.25 `Player/Health/BodyPartHealth.cs`
 
@@ -1450,8 +1464,9 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 
 - Поля: `playerHealth`, `partType`; в `Awake`/`OnValidate` ищет `PlayerHealth` у родителя.
 - Реализует `IEffectTarget`: `TargetMask` — бит этой части тела, `Effects` — её receiver.
-- Периодический тик эффекта наносит урон/лечение именно этой зоне; `canKill = false`
-  оставляет минимум 1 HP.
+- Периодический тик эффекта наносит урон/лечение именно этой зоне; величина =
+  `amountPerTick × stacks × TickScale` (кровотечение масштабируется по зоне);
+  `canKill = false` оставляет минимум 1 HP.
 - Свойства `CurrentHealth`, `MaxHealth`, `HealthPercent` читают центральные данные;
   `ApplyDamage` / `Heal` перенаправляют в `PlayerHealth`.
 - Хп не хранит — источник истины только `PlayerHealth`; компонент нужен для raycast/урона.
@@ -1486,7 +1501,7 @@ Editor-only сборщик тестовой площадки: ассеты эф�
 | `EffectTag.cs` | `EffectTag` | теги для лечения, UI и группировки |
 | `EffectDefinition.cs` | `EffectDefinition`, `StackPolicy` | ScriptableObject эффекта: цели, видимость, теги, длительность, стаки, модификаторы, периодические тики |
 | `DamageType.cs` | `DamageType` | баллистический, термический, электрический, химический, кровотечение, радиация |
-| `DamageInfo.cs` | `DamageInfo` | урон, тип, часть тела, источник, пробитие |
+| `DamageInfo.cs` | `DamageInfo` | урон, тип, часть тела, источник, пробитие, урон по броне, шанс кровотечения |
 | `PeriodicEffect.cs` | `PeriodicEffect` | урон/лечение за тик, интервал, `canKill` |
 | `ActiveEffect.cs` | `ActiveEffect` | runtime: definition, source, stacks, remainingTime, discovered, targetMask, таймеры |
 | `IEffectTarget.cs` | `IEffectTarget` | контракт цели: `TargetMask`, `Effects` |

@@ -67,7 +67,8 @@ public class BodyPartHealth : MonoBehaviour, IEffectTarget
     {
         if (periodic == null || playerHealth == null) return;
 
-        float amount = periodic.amountPerTick * (effect != null ? effect.Stacks : 1);
+        float amount = periodic.amountPerTick * (effect != null ? effect.Stacks : 1)
+            * (effect != null ? effect.TickScale : 1f);
 
         if (periodic.healing)
         {

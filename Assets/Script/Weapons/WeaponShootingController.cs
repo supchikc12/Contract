@@ -160,7 +160,6 @@ public class WeaponShootingController : MonoBehaviour
 
         AmmoData ammo = state.chamberedAmmo;
         float ammoMultiplier = ammo != null ? ammo.damageMultiplier : 1f;
-        float penetration = ammo != null ? ammo.penetration : 1f;
 
         float accuracy = WeaponEffectAggregator.GetValue(weapon, effects, StatType.Accuracy, data.accuracy);
         float spread = hipSpreadDegrees / Mathf.Max(0.1f, accuracy);
@@ -192,7 +191,7 @@ public class WeaponShootingController : MonoBehaviour
         float baseDamage = data.damage * ammoMultiplier;
         float damage = WeaponEffectAggregator.GetValue(weapon, effects, StatType.Damage, baseDamage);
 
-        Projectile.Fire(spawnPosition, direction, bulletSpeed, damage, penetration, shooterRoot);
+        Projectile.Fire(spawnPosition, direction, bulletSpeed, damage, ammo, shooterRoot);
 
         if (weaponAudio != null) weaponAudio.PlayShot();
         if (weaponController != null && weaponController.WeaponAnimation != null)

@@ -7,6 +7,7 @@ public class PlayerMotor : MonoBehaviour
     [Header("Ссылки")]
     [SerializeField] private Transform view; // направление движения (голова/камера)
     [SerializeField] private PlayerStamina staminaComponent;
+    [SerializeField] private PlayerHealth playerHealth;
 
     private CharacterEffectAggregator effectAggregator;
 
@@ -23,6 +24,10 @@ public class PlayerMotor : MonoBehaviour
     [Header("Бег и приседание")]
     [SerializeField] private float sprintSpeed = 8f;
     [SerializeField] private float crouchMoveSpeed = 2f;
+
+    [Header("Травмы ног")]
+    [SerializeField] private float limpSpeedMultiplier = 0.6f;
+    [SerializeField] private float crawlSpeedMultiplier = 0.25f;
     [Range(0.3f, 0.9f)]
     [SerializeField] private float crouchHeightRatio = 0.55f;
     [SerializeField] private float crouchTransitionSpeed = 10f;
@@ -89,6 +94,7 @@ public class PlayerMotor : MonoBehaviour
 
         if (staminaComponent == null) staminaComponent = GetComponent<PlayerStamina>();
         if (effectAggregator == null) effectAggregator = GetComponent<CharacterEffectAggregator>();
+        if (playerHealth == null) playerHealth = GetComponent<PlayerHealth>();
 
         CaptureBase();
     }
@@ -107,9 +113,11 @@ public class PlayerMotor : MonoBehaviour
     {
         EnsureReferences();
 
+        bool dead = playerHealth != null && playerHealth.IsDead;
+
         float x = 0f;
         float z = 0f;
-        if (InputEnabled)
+        if (InputEnabled && !dead)
         {
             x = Input.GetAxis("Horizontal");
             z = Input.GetAxis("Vertical");
@@ -127,12 +135,13 @@ public class PlayerMotor : MonoBehaviour
         }
         wasGrounded = groundedNow;
 
-        if (InputEnabled)
+        if (InputEnabled && !dead)
             isCrouching = Input.GetKey(KeyCode.LeftControl);
 
         bool moving = moveInput.sqrMagnitude > 0.01f;
-        bool sprintHeld = InputEnabled && Input.GetKey(KeyCode.LeftShift)
-            && !isCrouching && !SprintBlocked;
+        bool sprintHeld = InputEnabled && !dead && Input.GetKey(KeyCode.LeftShift)
+            && !isCrouching && !SprintBlocked
+            && (playerHealth == null || playerHealth.BrokenLegCount == 0);
 
         isSprinting = staminaComponent != null && staminaComponent.EvaluateSprint(sprintHeld, moving);
 
@@ -142,6 +151,13 @@ public class PlayerMotor : MonoBehaviour
             currentSpeed = Mathf.Max(0f, effectAggregator.GetValue(StatType.MoveSpeed, currentSpeed));
 
         currentSpeed *= externalSpeedMultiplier;
+
+        if (playerHealth != null)
+        {
+            int brokenLegs = playerHealth.BrokenLegCount;
+            if (brokenLegs == 1) currentSpeed *= limpSpeedMultiplier;
+            else if (brokenLegs >= 2) currentSpeed *= crawlSpeedMultiplier;
+        }
 
         // Движение по направлению взгляда, а не тела.
         Vector3 forward = Vector3.ProjectOnPlane(view.forward, Vector3.up);
@@ -159,11 +175,12 @@ public class PlayerMotor : MonoBehaviour
         if (controller.isGrounded)
             lastGroundedTime = Time.time;
 
-        if (InputEnabled && Input.GetButtonDown("Jump"))
+        if (InputEnabled && !dead && Input.GetButtonDown("Jump"))
             jumpBufferedUntil = Time.time + jumpBuffer;
 
         bool canJump = (Time.time - lastGroundedTime) <= coyoteTime;
-        if (Time.time <= jumpBufferedUntil && canJump && staminaComponent != null && staminaComponent.TryJump())
+        bool legsAllowJump = playerHealth == null || playerHealth.BrokenLegCount < 2;
+        if (Time.time <= jumpBufferedUntil && canJump && legsAllowJump && staminaComponent != null && staminaComponent.TryJump())
         {
             velocity.y = Mathf.Sqrt(jumpHeight * -2f * gravity);
             jumpBufferedUntil = 0f;

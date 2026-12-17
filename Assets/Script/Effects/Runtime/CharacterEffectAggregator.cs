@@ -123,6 +123,59 @@ public class CharacterEffectAggregator : MonoBehaviour, IEffectTarget
         return Mathf.Clamp(reduction, 0f, 0.9f);
     }
 
+    // Броня как класс против пробития: сначала проверяем пробитие, потом урон.
+    // Возвращает урон после брони; type меняется на Blunt, если пуля не пробила.
+    public float ResolveArmor(BodyPartType part, float amount, float penetration, float armorDamage, ref DamageType type)
+    {
+        ItemState armor = GetBestArmorState(part);
+        if (armor == null) return amount;
+
+        ArmorData data = armor.data as ArmorData;
+
+        // Износ брони от попадания (пластина страдает и при непробитии).
+        if (armorDamage > 0f)
+            armor.currentDurability = Mathf.Max(0f, armor.currentDurability - armorDamage);
+
+        if (penetration >= data.armorClass)
+            return amount * (1f - data.damageReduction);
+
+        type = DamageType.Blunt;
+        return amount * data.bluntDamageFactor;
+    }
+
+    // Кровотечение от попадания: вероятность одинакова, обильность зависит от зоны.
+    public bool ApplyBleedingToPart(BodyPartType part, float severity, EffectDefinition effect, Object source = null)
+    {
+        BodyPartHealth target = FindPart(part);
+        return target != null && target.Effects.Apply(effect, source, 1, severity);
+    }
+
+    // Самая крепкая целая броня, закрывающая часть тела.
+    private ItemState GetBestArmorState(BodyPartType part)
+    {
+        ItemState best = null;
+        int bestClass = -1;
+
+        for (int i = 0; i < itemTargets.Count; i++)
+        {
+            ItemInstance item = itemTargets[i];
+            if (item == null || !item.CoversPart(part)) continue;
+
+            ItemState state = item.GetItemState();
+            ArmorData armor = state != null ? state.data as ArmorData : null;
+            if (armor == null) continue;
+            if (state.currentDurability <= 0f) continue;
+
+            if (armor.armorClass > bestClass)
+            {
+                bestClass = armor.armorClass;
+                best = state;
+            }
+        }
+
+        return best;
+    }
+
     public bool ApplyToPart(BodyPartType part, EffectDefinition definition, Object source = null, int stacks = 1)
     {
         BodyPartHealth target = FindPart(part);

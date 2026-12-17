@@ -13,6 +13,7 @@ public class PlayerPickupController : MonoBehaviour
     [Header("—сылки")]
     [SerializeField] private PlayerInventoryToggle inventoryToggle;
     [SerializeField] private Camera playerCamera;
+    [SerializeField] private PlayerHealth playerHealth;
     private GameObject promptRoot;
     private TMP_Text promptText;
     private float feedbackUntil;
@@ -24,6 +25,7 @@ public class PlayerPickupController : MonoBehaviour
             pickupMask = 1 << 8;
 
         if (inventoryToggle == null) inventoryToggle = GetComponent<PlayerInventoryToggle>();
+        if (playerHealth == null) playerHealth = GetComponent<PlayerHealth>();
         if (playerCamera == null) playerCamera = GetComponentInChildren<Camera>(true);
         if (playerCamera == null) playerCamera = Camera.main;
 
@@ -45,10 +47,13 @@ public class PlayerPickupController : MonoBehaviour
             if (playerCamera == null) return;
         }
 
+        bool handsWork = playerHealth == null
+            || (!playerHealth.IsDead && playerHealth.BrokenArmCount < 2);
+
         bool canInteract = inventoryToggle == null || !inventoryToggle.IsOpen;
         ItemState target = canInteract ? FindTarget() : null;
 
-        if (canInteract && target != null && Input.GetKeyDown(pickupKey))
+        if (handsWork && canInteract && target != null && Input.GetKeyDown(pickupKey))
         {
             if (InventoryManager.Instance != null)
             {

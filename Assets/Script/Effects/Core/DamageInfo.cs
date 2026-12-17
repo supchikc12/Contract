@@ -8,6 +8,8 @@ public struct DamageInfo
     public BodyPartType part;
     public Object source;
     public float penetration;
+    public float armorDamage;
+    public float bleedChance;
 
     public DamageInfo(float amount, DamageType type, BodyPartType part, Object source = null)
     {
@@ -16,5 +18,7 @@ public struct DamageInfo
         this.part = part;
         this.source = source;
         this.penetration = 0f;
+        this.armorDamage = 0f;
+        this.bleedChance = 0f;
     }
 }

@@ -8,6 +8,8 @@ public class ArmorData : EquippableData
     public ArmorSlot armorSlot = ArmorSlot.Torso;
     public int armorClass = 1;
     [Range(0f, 1f)] public float damageReduction;
+    [Tooltip("Доля урона, которая проходит тупым ударом, если пуля не пробила броню")]
+    [Range(0f, 1f)] public float bluntDamageFactor = 0.25f;
 
     [Header("Покрытие")]
     [Tooltip("None = покрытие по слоту: шлем — голова/шея, броня — торс/таз")]

@@ -10,10 +10,16 @@ public class PlayerCamera : MonoBehaviour
     [SerializeField] private Transform body;
     [SerializeField] private PlayerMotor motor;
     [SerializeField] private PlayerWeaponController weaponController;
+    [SerializeField] private PlayerHealth playerHealth;
 
     [Header("Чувствительность")]
     [Range(0.1f, 9f)]
     [SerializeField] private float sensitivity = 2f;
+
+    [Header("Травма одной руки")]
+    [Tooltip("Множитель чувствительности мыши, когда сломана одна рука")]
+    [Range(0.1f, 1f)]
+    [SerializeField] private float oneHandAimSensitivityMultiplier = 0.5f;
     [Range(0f, 90f)]
     [SerializeField] private float yRotationLimit = 88f;
     [Range(5f, 120f)]
@@ -135,6 +141,7 @@ public class PlayerCamera : MonoBehaviour
     {
         if (motor == null) motor = GetComponent<PlayerMotor>();
         if (weaponController == null) weaponController = GetComponent<PlayerWeaponController>();
+        if (playerHealth == null) playerHealth = GetComponent<PlayerHealth>();
         if (body == null) body = transform;
 
         if (head == null)
@@ -190,6 +197,9 @@ public class PlayerCamera : MonoBehaviour
 
         // Пока открыт инвентарь, мышь не крутит камеру.
         if (motor != null && !motor.InputEnabled) return;
+
+        // Погиб — взгляд замирает.
+        if (playerHealth != null && playerHealth.IsDead) return;
 
         CameraLook();
     }
@@ -257,8 +267,12 @@ public class PlayerCamera : MonoBehaviour
 
     private void CameraLook()
     {
-        float mouseX = Input.GetAxis(MouseXAxis) * sensitivity;
-        float mouseY = Input.GetAxis(MouseYAxis) * sensitivity;
+        float sens = sensitivity;
+        if (playerHealth != null && playerHealth.BrokenArmCount == 1)
+            sens *= oneHandAimSensitivityMultiplier;
+
+        float mouseX = Input.GetAxis(MouseXAxis) * sens;
+        float mouseY = Input.GetAxis(MouseYAxis) * sens;
 
         // Сырой угол мыши уходит в оружие. Голова — «поводок»: она стоит,
         // пока оружие ходит в конусе вокруг текущего взгляда.

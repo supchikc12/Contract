@@ -16,6 +16,7 @@ public class PlayerWeaponController : MonoBehaviour
     [SerializeField] private KeyCode secondaryKey = KeyCode.Alpha2;
     [SerializeField] private ItemCategory secondaryWeaponCategory = ItemCategory.LightWeapon;
     [SerializeField] private WeaponReloadController reloadController;
+    [SerializeField] private PlayerHealth playerHealth;
 
     [Header("Прицеливание и отдача")]
     [SerializeField] private float aimSpeed = 10f;      // Скорость перехода в ADS
@@ -117,6 +118,8 @@ public class PlayerWeaponController : MonoBehaviour
             playerCamera = GetComponent<PlayerCamera>();
         if (reloadController == null)
             reloadController = GetComponent<WeaponReloadController>();
+        if (playerHealth == null)
+            playerHealth = GetComponent<PlayerHealth>();
         weaponAudio = WeaponAudio.Ensure(gameObject);
     }
 
@@ -135,10 +138,17 @@ public class PlayerWeaponController : MonoBehaviour
 
     private void Update()
     {
-        if (Input.GetKeyDown(primaryKey))
+        // Без обеих рук (или погиб) оружие не держится.
+        bool handsWork = playerHealth == null
+            || (!playerHealth.IsDead && playerHealth.BrokenArmCount < 2);
+
+        if (!handsWork && handModel != null)
+            ClearHands();
+
+        if (handsWork && Input.GetKeyDown(primaryKey))
             ToggleWeapon(weaponCategory);
 
-        if (Input.GetKeyDown(secondaryKey))
+        if (handsWork && Input.GetKeyDown(secondaryKey))
             ToggleWeapon(secondaryWeaponCategory);
 
         // Оружие в руках исчезло из слота (снято/выброшено) — убираем модель

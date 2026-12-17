@@ -193,9 +193,11 @@ Assets/
   `Tools/Contract/Build Effects Test Scene`.
 - Периодические тики работают: кровотечение/ожог/яд наносят урон с интервалом, лечение идёт
   через healing = true, canKill = false оставляет минимум 1 HP.
-- У брони и одежды есть coveredParts. GetArmorReduction и GetResistance учитывают только
-  покрытые зоны: бронежилет на торсе не защищает ногу, термокостюм не греет непокрытую часть.
-  Ballistic/Blunt проходят через броню, затем через сопротивление; потолок брони и резиста 0.9.
+- Броня работает как класс против пробития: `CharacterEffectAggregator.ResolveArmor` сравнивает
+  `AmmoData.penetration` с `ArmorData.armorClass`. Пробила → урон `× (1 − damageReduction)`;
+  не пробила → только тупой урон `× bluntDamageFactor` (тип меняется на Blunt). Попадание
+  снижает прочность брони (`AmmoData.armorDamagePerHit`). Одежда/резисты — через
+  `GetResistance` по типу урона; покрытие зон — `coveredParts`.
 - У иконки `Image` в 2D-префабе предмета должен быть включён **Raycast Target**:
   иначе предмет не начинает drag, а клик уходит в ячейку или `ScrollRect` контейнера.
 
@@ -247,7 +249,9 @@ Assets/
 - Стрельба: `WeaponShootingController` — ЛКМ, режимы огня из `WeaponData`
   (`fireModes`, `defaultFireMode`, `burstCount`: Single/Auto/Burst), переключение `B`;
   темп и разброс через `WeaponEffectAggregator`; `Projectile` — физическая пуля
-  со sweep-проверкой, урон через `BodyPartHealth` (броня/резисты работают).
+  со sweep-проверкой, падением урона с дистанцией (`damageFalloffStart/End`,
+  `minDamagePercent`), фрагментацией (`fragmentChance`/`fragmentBonus`), пробитием стен
+  и уроном через `BodyPartHealth` (броня/резисты/множители зон работают).
 - Оружие в руки: `PlayerWeaponController`, клавиша `1` берёт основное оружие
   (`ItemCategory.Weapon`) из слота, клавиша `2` — пистолет (`ItemCategory.LightWeapon`);
   повторное нажатие убирает, другое оружие переключает; при смене перезарядка отменяется
@@ -268,13 +272,24 @@ Assets/
 - 16 зон: голова, шея, торс, таз; по 2 ноги (бедро, голень, стопа) и по 2 руки
   (плечо, предплечье, кисть).
 - `PlayerHealth` на `Player` хранит `currentHealth` / `maxHealth` каждой зоны,
-  умеет `ApplyDamage`, `Heal`, `SetHealth`, `ResetAll`; события `HealthChanged`, `PartDied`.
+  умеет `ApplyDamage`, `Heal`, `SetHealth`, `ResetAll`; события `HealthChanged`, `PartDied`,
+  `Death`; свойство `IsDead`.
+- Профили зон (`BodyPartProfile`, список `profiles`, настраивается в инспекторе): множитель
+  урона (голова ×3, шея ×2.5, торс ×1, конечности ×0.6, кисти/стопы ×0.5), флаг vital
+  (голова/шея/торс) и обильность кровотечения. Обнуление vital-зоны = смерть.
+- Заглушки конечностей (ключевые сегменты — `*UpperArm`/`*Thigh`): одна рука — тяжелее
+  целиться (множитель чувствительности мыши в `PlayerCamera`), обе руки — нельзя держать
+  оружие и подбирать; одна нога — хромота (без спринта, медленнее), обе — только ползком.
+  Интеграция: `PlayerMotor` (скорость/спринт/прыжок), `PlayerCamera` (взгляд),
+  `PlayerWeaponController`/`PlayerPickupController` (руки).
+- Кровотечение от пули: шанс одинаков для всех зон (`AmmoData.bleedChance`), обильность
+  разная (`bleedSeverity` зоны → `ActiveEffect.TickScale`). Эффект кровотечения —
+  `EffectDefinition` id `test_bleeding`, подтягивается из `EffectDatabase` автоматически.
 - `BodyPartHealth` висит на части тела и связывает её коллайдер с зоной в `PlayerHealth`.
   Коллайдеры частей — **trigger**, чтобы не мешать физике; осмотр и будущий урон
   должны использовать `QueryTriggerInteraction.Collide`.
 - `BodyPartInspectionUI` — временная заглушка осмотра: **F1** открывает список зон,
   прицел показывает часть тела под прицелом. Полноценный UI медосмотра появится позже.
-- Урон от оружия пока не подключён: система даёт только API.
 
 ## Правила работы ассистента
 
