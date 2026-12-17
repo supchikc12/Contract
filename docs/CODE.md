@@ -770,19 +770,24 @@ Runtime-состояние экземпляра.
 - Тайминги делятся на `StatType.ReloadSpeed` из `WeaponEffectAggregator`;
   шаг времени ограничен `Min(Time.deltaTime, 0.1)`, чтобы фриз кадра не проскакивал стадии.
 
-### 4.1h `Weapons/WeaponAudio.cs` (50 строк)
+### 4.1h `Weapons/WeaponAudio.cs` (103 строки)
 
 Звуковые заглушки оружия. Добавляется автоматически на `Player` через
 `WeaponAudio.Ensure(gameObject)`. Поля — `AudioClip` для выстрела, сухого клика,
-двух стадий перезарядки и доставания/убирания; если клип пуст — тишина.
-`AudioSource` создаётся в `Awake` (2D, `playOnAwake = false`).
+двух стадий перезарядки и доставания/убирания. Если клип не назначен и включён
+`usePlaceholderSounds`, звук генерируется процедурно (`AudioClip.Create` + `SetData`:
+шум/тон с быстрым затуханием), чтобы выстрел/перезарядка не были немыми. Назначенный
+клип перекрывает заглушку. `AudioSource` создаётся в `Awake` (2D, `playOnAwake = false`).
 
-### 4.1i `Weapons/WeaponAnimation.cs` (42 строки)
+### 4.1i `Weapons/WeaponAnimation.cs` (111 строк)
 
 Заглушка анимаций оружия. Кладётся на 3D-модель оружия в руках. Если на модели есть
-`Animator`, дергает триггеры `Fire`/`ReloadStart`/`ReloadInsert`/`Draw`/`Holster` и
-параметр `Sprint` (имена настраиваются в инспекторе); без `Animator` — no-op.
-Реальные клипы подключатся позже.
+`Animator`, дёргает триггеры `Fire`/`ReloadStart`/`ReloadInsert`/`Draw`/`Holster` и
+параметр `Sprint` (имена настраиваются в инспекторе). Без `Animator` делает процедурные
+движения: подъём оружия при доставании (`drawDrop`/`drawTime`), опускание+наклон при
+перезарядке (`reloadDrop`/`reloadTilt`), наклон в спринте (`sprintTilt`/`sprintLower`).
+Оффсеты позы (`PositionOffset`/`EulerOffset`) считаются в `Tick` и добавляются в
+`PlayerWeaponController.LateUpdate` поверх базовой позы и ADS. Реальные клипы позже.
 
 ### 4.2 `Inventory/Core/InventoryManager.cs` (139 строк)
 

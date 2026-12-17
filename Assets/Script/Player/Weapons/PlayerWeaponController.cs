@@ -258,8 +258,19 @@ public class PlayerWeaponController : MonoBehaviour
         aimBlend = Mathf.MoveTowards(aimBlend, aiming ? 1f : 0f, aimSpeed * Time.deltaTime);
         kick = Mathf.MoveTowards(kick, 0f, kickRecovery * Time.deltaTime);
 
+        // Процедурные заглушки анимаций (доставание/перезарядка/спринт).
+        if (weaponAnimation != null)
+            weaponAnimation.Tick(Time.deltaTime);
+
         Vector3 position = Vector3.Lerp(previewLocalPosition, adsLocalPosition, aimBlend);
         Vector3 euler = Vector3.Lerp(previewLocalEuler, adsLocalEuler, aimBlend);
+
+        // Заглушки анимаций добавляются поверх базовой позы и ADS.
+        if (weaponAnimation != null)
+        {
+            position += weaponAnimation.PositionOffset;
+            euler += weaponAnimation.EulerOffset;
+        }
 
         // Отдачу показываем смещением назад и подбросом ствола
         position += Vector3.back * (kickBack * kick);

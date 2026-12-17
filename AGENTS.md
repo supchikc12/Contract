@@ -24,7 +24,7 @@ Assets/
       Weapons/         PlayerWeaponController (оружие в руках, клавиша 1)
       Health/          PlayerHealth, BodyPartHealth, BodyPartType, BodyPartInspectionUI
     Weapons/           Projectile, WeaponShootingController, WeaponReloadController,
-                        WeaponAudio, WeaponAnimation (заглушки звука и анимаций)
+                        WeaponAudio, WeaponAnimation (заглушки: процедурный звук и движения)
     Effects/
       Core/            StatType, StatModifier, EffectDefinition, EffectTargetMask,
                        EffectTargets, EffectVisibility, EffectTag, IEffectTarget,
