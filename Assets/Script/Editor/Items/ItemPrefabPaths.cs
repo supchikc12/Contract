@@ -28,6 +28,7 @@ public static class ItemPrefabPaths
         if (typeof(ConsumableData).IsAssignableFrom(type)) return "Consumables";
         if (typeof(AmmoData).IsAssignableFrom(type)) return "Ammo";
         if (typeof(MagazineData).IsAssignableFrom(type)) return "Magazines";
+        if (typeof(RepairKitData).IsAssignableFrom(type)) return "RepairKits";
         return "Misc";
     }
 

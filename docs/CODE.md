@@ -136,6 +136,12 @@ ItemCreationWizard (Editor: мастер создания предмета)
 | `Weapons/WeaponReloadController.cs` | `WeaponReloadController` | перезарядка | две стадии: извлечь/вставить, прерывания |
 | `Weapons/WeaponAudio.cs` | `WeaponAudio` | звук оружия | заглушки: выстрел/сухой клик/перезарядка/доставание |
 | `Weapons/WeaponAnimation.cs` | `WeaponAnimation` | анимации оружия | триггеры/параметры Animator (заглушка) |
+| `Weapons/WeaponPartType.cs` | `WeaponPartType` | узлы оружия | Ствол/Затвор/Подача/УСМ/Оптика |
+| `Weapons/WeaponPartState.cs` | `WeaponPartState` | состояние узла | тип + прочность 0-100, порог клина 50% |
+| `Inventory/Items/ItemData/RepairKitData.cs` | `RepairKitData` | расходник ремонта | список чинимых узлов |
+| `Player/Interaction/Workbench.cs` | `Workbench` | верстак-триггер | клавиша F открывает окно ремонта |
+| `Player/Interaction/WorkbenchUI.cs` | `WorkbenchUI` | окно верстака | слот оружия + 5 узлов + ремонт |
+| `Player/Interaction/WorkbenchDropSlot.cs` | `WorkbenchDropSlot` | drop-зона верстака | слот оружия или узел |
 | `Player/Interaction/PlayerPickupController.cs` | `PlayerPickupController` | подбор предметов | raycast из камеры, клавиша `E`, подсказка |
 | `Player/Health/BodyPartType.cs` | `BodyPartType` | зоны тела | enum из 16 зон: голова, шея, торс, таз, конечности |
 | `Player/Health/PlayerHealth.cs` | `PlayerHealth`, `BodyPartState` | здоровье игрока | хп всех зон, урон/лечение/сброс, события; не знает о модели |
