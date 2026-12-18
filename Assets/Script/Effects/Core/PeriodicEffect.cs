@@ -7,4 +7,6 @@ public class PeriodicEffect
     public float interval = 1f;
     public bool healing = false;
     public bool canKill = true;
+    // Local Ч только зона-источник; AllBodyParts Ч все живые зоны тела.
+    public PeriodicScope scope = PeriodicScope.Local;
 }

@@ -31,3 +31,7 @@ MonoBehaviour:
   target: 1
   cureTags: 4
   effects: []
+  medicalConditions: 2
+  useResourcePool: 0
+  resourcePool: 0
+  surgeryQuality: 0.5

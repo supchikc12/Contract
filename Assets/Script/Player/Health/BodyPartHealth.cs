@@ -70,6 +70,16 @@ public class BodyPartHealth : MonoBehaviour, IEffectTarget
         float amount = periodic.amountPerTick * (effect != null ? effect.Stacks : 1)
             * (effect != null ? effect.TickScale : 1f);
 
+        if (periodic.scope == PeriodicScope.AllBodyParts)
+        {
+            if (periodic.healing)
+                playerHealth.HealAllLiving(amount);
+            else
+                playerHealth.ApplyPeriodicDamageToAll(amount, periodic.damageType,
+                    effect != null ? effect.Source : null, periodic.canKill);
+            return;
+        }
+
         if (periodic.healing)
         {
             playerHealth.Heal(partType, amount);

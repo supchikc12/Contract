@@ -114,9 +114,20 @@ public class ItemInstance : MonoBehaviour, IPointerClickHandler, IBeginDragHandl
 
         MagazineData magazine = itemState.data as MagazineData;
         if (magazine != null)
+        {
             itemView.UpdateMagazineDisplay(MagazineService.GetRounds(itemState), magazine.ammoCapacity);
-        else
-            itemView.UpdateStackDisplay(itemState.currentStack);
+            return;
+        }
+
+        ConsumableData consumable = itemState.data as ConsumableData;
+        if (consumable != null && consumable.useResourcePool && consumable.resourcePool > 0f)
+        {
+            float current = ConsumableUseService.GetRemainingResource(itemState, consumable);
+            itemView.UpdateCounterDisplay(Mathf.CeilToInt(current) + "/" + Mathf.CeilToInt(consumable.resourcePool), true);
+            return;
+        }
+
+        itemView.UpdateStackDisplay(itemState.currentStack);
     }
 
     public void ReturnToStart()

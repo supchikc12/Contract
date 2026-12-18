@@ -12,6 +12,8 @@ public class PlayerHealth : MonoBehaviour
         public BodyPartType part;
         public float maxHealth;
         public float currentHealth;
+        [Tooltip("Штраф к максимальному HP зоны (0..0.9), например после операции")]
+        [Range(0f, 0.9f)] public float maxHealthPenalty;
     }
 
     // Настройки зоны: множитель урона, «жизненно важная», обильность кровотечения.
@@ -31,13 +33,19 @@ public class PlayerHealth : MonoBehaviour
     [SerializeField] private List<BodyPartProfile> profiles = new List<BodyPartProfile>();
 
     [Header("Эффекты")]
-    [Tooltip("Эффект кровотечения; если пусто — ищется в EffectDatabase по id 'test_bleeding'")]
+    [Tooltip("Эффект лёгкого кровотечения; если пусто — ищется в EffectDatabase по id 'test_bleeding'")]
     [SerializeField] private EffectDefinition bleedEffect;
+    [Tooltip("Эффект тяжёлого кровотечения; если пусто — ищется в EffectDatabase по id 'test_heavybleeding'")]
+    [SerializeField] private EffectDefinition heavyBleedEffect;
 
     [Header("Значения по умолчанию")]
     [SerializeField] private float defaultMaxHealth = 100f;
 
+    [Header("Медицина")]
+    [SerializeField] private MedicalSkill medicalSkill;
+
     private CharacterEffectAggregator effectAggregator;
+    private const float MaxHealthPenaltyLimit = 0.9f;
 
     // part, currentHealth, maxHealth
     public event Action<BodyPartType, float, float> HealthChanged;
@@ -66,7 +74,7 @@ public class PlayerHealth : MonoBehaviour
         {
             float total = 0f;
             for (int i = 0; i < bodyParts.Count; i++)
-                total += bodyParts[i].maxHealth;
+                total += GetMaxHealth(bodyParts[i].part);
             return total;
         }
     }
@@ -76,13 +84,17 @@ public class PlayerHealth : MonoBehaviour
         if (effectAggregator == null)
             effectAggregator = GetComponent<CharacterEffectAggregator>();
 
+        EnsureMedicalSkill();
         EnsureAllParts();
         EnsureProfiles();
 
-        if (bleedEffect == null)
+        if (bleedEffect == null || heavyBleedEffect == null)
         {
             EffectDatabase database = Resources.Load<EffectDatabase>("Effects/EffectDatabase");
-            bleedEffect = database != null ? database.Find("test_bleeding") : null;
+            if (bleedEffect == null && database != null)
+                bleedEffect = database.Find("test_bleeding");
+            if (heavyBleedEffect == null && database != null)
+                heavyBleedEffect = database.Find("test_heavybleeding");
         }
     }
 
@@ -107,9 +119,18 @@ public class PlayerHealth : MonoBehaviour
         {
             BodyPartState state = bodyParts[i];
             state.maxHealth = Mathf.Max(1f, state.maxHealth);
-            state.currentHealth = Mathf.Clamp(state.currentHealth, 0f, state.maxHealth);
+            state.maxHealthPenalty = Mathf.Clamp(state.maxHealthPenalty, 0f, MaxHealthPenaltyLimit);
+            float effectiveMax = GetEffectiveMaxHealth(state);
+            state.currentHealth = Mathf.Clamp(state.currentHealth, 0f, effectiveMax);
             bodyParts[i] = state;
         }
+    }
+
+    private static float GetEffectiveMaxHealth(BodyPartState state)
+    {
+        float baseMax = Mathf.Max(1f, state.maxHealth);
+        float penalty = Mathf.Clamp(state.maxHealthPenalty, 0f, MaxHealthPenaltyLimit);
+        return Mathf.Max(0.1f, baseMax * (1f - penalty));
     }
     // Добавляет недостающие зоны, не трогая уже настроенные значения
     public void EnsureAllParts()
@@ -168,7 +189,14 @@ public class PlayerHealth : MonoBehaviour
     public float GetMaxHealth(BodyPartType part)
     {
         int index = IndexOf(part);
-        return index >= 0 ? bodyParts[index].maxHealth : 0f;
+        return index >= 0 ? GetEffectiveMaxHealth(bodyParts[index]) : 0f;
+    }
+
+    // Базовый максимум зоны до штрафов (например, для расчёта хирургии).
+    public float GetBaseMaxHealth(BodyPartType part)
+    {
+        int index = IndexOf(part);
+        return index >= 0 ? Mathf.Max(1f, bodyParts[index].maxHealth) : 0f;
     }
 
     public float GetHealthPercent(BodyPartType part)
@@ -183,12 +211,68 @@ public class PlayerHealth : MonoBehaviour
         return GetHealth(part) > 0f;
     }
 
-    public bool IsLeftArmBroken => !IsAlive(BodyPartType.LeftUpperArm);
-    public bool IsRightArmBroken => !IsAlive(BodyPartType.RightUpperArm);
-    public bool IsLeftLegBroken => !IsAlive(BodyPartType.LeftThigh);
-    public bool IsRightLegBroken => !IsAlive(BodyPartType.RightThigh);
+    public bool IsLeftArmBroken => IsLimbBroken(BodyPartType.LeftUpperArm);
+    public bool IsRightArmBroken => IsLimbBroken(BodyPartType.RightUpperArm);
+    public bool IsLeftLegBroken => IsLimbBroken(BodyPartType.LeftThigh);
+    public bool IsRightLegBroken => IsLimbBroken(BodyPartType.RightThigh);
     public int BrokenArmCount => (IsLeftArmBroken ? 1 : 0) + (IsRightArmBroken ? 1 : 0);
     public int BrokenLegCount => (IsLeftLegBroken ? 1 : 0) + (IsRightLegBroken ? 1 : 0);
+
+    // Конечность считается отбитой, если обнулился любой её сегмент.
+    private bool IsLimbBroken(BodyPartType proximal)
+    {
+        BodyPartType current = proximal;
+        while (true)
+        {
+            if (!IsAlive(current)) return true;
+            if (!TryGetDistalPart(current, out BodyPartType distal)) return false;
+            current = distal;
+        }
+    }
+
+    // Нельзя лечить сегмент, пока вышележащий сегмент конечности отбит.
+    public bool IsBlockedByProximalBlackout(BodyPartType part)
+    {
+        BodyPartType current = part;
+        while (TryGetProximalPart(current, out BodyPartType proximal))
+        {
+            if (GetHealth(proximal) <= 0f) return true;
+            current = proximal;
+        }
+        return false;
+    }
+
+    private static bool TryGetDistalPart(BodyPartType part, out BodyPartType distal)
+    {
+        switch (part)
+        {
+            case BodyPartType.LeftUpperArm: distal = BodyPartType.LeftForearm; return true;
+            case BodyPartType.LeftForearm: distal = BodyPartType.LeftHand; return true;
+            case BodyPartType.RightUpperArm: distal = BodyPartType.RightForearm; return true;
+            case BodyPartType.RightForearm: distal = BodyPartType.RightHand; return true;
+            case BodyPartType.LeftThigh: distal = BodyPartType.LeftShin; return true;
+            case BodyPartType.LeftShin: distal = BodyPartType.LeftFoot; return true;
+            case BodyPartType.RightThigh: distal = BodyPartType.RightShin; return true;
+            case BodyPartType.RightShin: distal = BodyPartType.RightFoot; return true;
+            default: distal = part; return false;
+        }
+    }
+
+    private static bool TryGetProximalPart(BodyPartType part, out BodyPartType proximal)
+    {
+        switch (part)
+        {
+            case BodyPartType.LeftForearm: proximal = BodyPartType.LeftUpperArm; return true;
+            case BodyPartType.LeftHand: proximal = BodyPartType.LeftForearm; return true;
+            case BodyPartType.RightForearm: proximal = BodyPartType.RightUpperArm; return true;
+            case BodyPartType.RightHand: proximal = BodyPartType.RightForearm; return true;
+            case BodyPartType.LeftShin: proximal = BodyPartType.LeftThigh; return true;
+            case BodyPartType.LeftFoot: proximal = BodyPartType.LeftShin; return true;
+            case BodyPartType.RightShin: proximal = BodyPartType.RightThigh; return true;
+            case BodyPartType.RightFoot: proximal = BodyPartType.RightShin; return true;
+            default: proximal = part; return false;
+        }
+    }
 
     public bool IsVital(BodyPartType part) => GetProfile(part).vital;
     public float GetDamageMultiplier(BodyPartType part) => GetProfile(part).damageMultiplier;
@@ -309,8 +393,50 @@ public class PlayerHealth : MonoBehaviour
 
     public void Heal(BodyPartType part, float amount)
     {
+        if (amount <= 0f || IsDead) return;
+        float current = GetHealth(part);
+        if (current <= 0f) return; // отбитую зону обычным лечением не поднять
+        if (IsBlockedByProximalBlackout(part)) return;
+        SetHealth(part, current + amount);
+    }
+
+    // Лечение периодическими эффектами всех живых повреждённых зон.
+    public void HealAllLiving(float amount)
+    {
+        if (amount <= 0f || IsDead) return;
+
+        for (int i = 0; i < bodyParts.Count; i++)
+        {
+            BodyPartState state = bodyParts[i];
+            if (state.currentHealth <= 0f) continue;
+            if (state.currentHealth >= GetMaxHealth(state.part)) continue;
+            if (IsBlockedByProximalBlackout(state.part)) continue;
+            Heal(state.part, amount);
+        }
+    }
+
+    // Периодический урон тяжёлого кровотечения по всем живым зонам.
+    public void ApplyPeriodicDamageToAll(float amount, DamageType type, UnityEngine.Object source, bool canKill)
+    {
         if (amount <= 0f) return;
-        SetHealth(part, GetHealth(part) + amount);
+
+        for (int i = 0; i < bodyParts.Count; i++)
+        {
+            if (IsDead) break;
+
+            BodyPartState state = bodyParts[i];
+            if (state.currentHealth <= 0f) continue;
+
+            float damage = amount;
+            if (!canKill)
+            {
+                if (state.currentHealth <= 1f) continue;
+                damage = Mathf.Min(damage, state.currentHealth - 1f);
+            }
+
+            DamageInfo info = new DamageInfo(damage, type, state.part, source);
+            ApplyDamage(state.part, info);
+        }
     }
 
     public void SetHealth(BodyPartType part, float value)
@@ -319,21 +445,77 @@ public class PlayerHealth : MonoBehaviour
         if (index < 0) return;
 
         BodyPartState state = bodyParts[index];
+        float max = GetEffectiveMaxHealth(state);
+        float clamped = Mathf.Clamp(value, 0f, max);
+
+        // Нельзя поднимать HP зоны, пока вышележащий сегмент конечности отбит.
+        if (clamped > 0f && IsBlockedByProximalBlackout(part))
+            return;
+
         float previous = state.currentHealth;
-        state.currentHealth = Mathf.Clamp(value, 0f, state.maxHealth);
+        if (Mathf.Approximately(previous, clamped)) return;
+
+        state.currentHealth = clamped;
         bodyParts[index] = state;
 
-        if (Mathf.Approximately(previous, state.currentHealth)) return;
+        HealthChanged?.Invoke(part, state.currentHealth, max);
 
-        HealthChanged?.Invoke(part, state.currentHealth, state.maxHealth);
-
-        if (previous > 0f && state.currentHealth <= 0f)
+        if (previous > 0f && clamped <= 0f)
         {
             PartDied?.Invoke(part);
 
             if (IsVital(part))
                 Die();
+
+            CascadeBlackout(part);
         }
+    }
+
+    // При отбитии сегмента все сегменты ниже по конечности тоже уходят в 0 HP.
+    private void CascadeBlackout(BodyPartType part)
+    {
+        BodyPartType current = part;
+        while (TryGetDistalPart(current, out BodyPartType distal))
+        {
+            current = distal;
+            int index = IndexOf(current);
+            if (index < 0) continue;
+
+            BodyPartState state = bodyParts[index];
+            if (state.currentHealth <= 0f) continue;
+
+            float max = GetEffectiveMaxHealth(state);
+            state.currentHealth = 0f;
+            bodyParts[index] = state;
+
+            HealthChanged?.Invoke(current, 0f, max);
+            PartDied?.Invoke(current);
+
+            if (IsVital(current))
+                Die();
+        }
+    }
+
+    // Хирургия: возвращает отбитую зону к restoreAmount HP и применяет штраф к максимуму.
+    public bool ApplySurgery(BodyPartType part, float restoreAmount, float maxHealthPenalty)
+    {
+        int index = IndexOf(part);
+        if (index < 0 || IsDead) return false;
+
+        BodyPartState state = bodyParts[index];
+        if (state.currentHealth > 0f) return false;
+        if (IsBlockedByProximalBlackout(part)) return false;
+
+        float penalty = Mathf.Clamp(maxHealthPenalty, 0f, MaxHealthPenaltyLimit);
+        state.maxHealthPenalty = Mathf.Max(state.maxHealthPenalty, penalty);
+        float effectiveMax = GetEffectiveMaxHealth(state);
+        state.currentHealth = Mathf.Clamp(restoreAmount, 0f, effectiveMax);
+        bodyParts[index] = state;
+
+        if (state.currentHealth <= 0f) return false;
+
+        HealthChanged?.Invoke(part, state.currentHealth, effectiveMax);
+        return true;
     }
 
     public void Die()
@@ -352,9 +534,51 @@ public class PlayerHealth : MonoBehaviour
         for (int i = 0; i < bodyParts.Count; i++)
         {
             BodyPartState state = bodyParts[i];
-            state.currentHealth = state.maxHealth;
+            state.maxHealthPenalty = 0f;
+            float max = GetEffectiveMaxHealth(state);
+            state.currentHealth = max;
             bodyParts[i] = state;
-            HealthChanged?.Invoke(state.part, state.currentHealth, state.maxHealth);
+            HealthChanged?.Invoke(state.part, state.currentHealth, max);
         }
+    }
+
+    // ---- Медицина и тестовые действия ----
+
+    public float MedicalSkillNormalized
+    {
+        get
+        {
+            EnsureMedicalSkill();
+            return medicalSkill != null ? medicalSkill.Normalized : 0f;
+        }
+    }
+
+    private void EnsureMedicalSkill()
+    {
+        if (medicalSkill == null) medicalSkill = GetComponent<MedicalSkill>();
+        if (medicalSkill == null) medicalSkill = gameObject.AddComponent<MedicalSkill>();
+    }
+
+    public bool ApplyHeavyBleeding(BodyPartType part, UnityEngine.Object source = null)
+    {
+        if (heavyBleedEffect == null || IsDead) return false;
+        if (effectAggregator == null) effectAggregator = GetComponent<CharacterEffectAggregator>();
+        if (effectAggregator == null) return false;
+        return effectAggregator.ApplyBleedingToPart(part, GetBleedSeverity(part), heavyBleedEffect, source);
+    }
+
+    [ContextMenu("Тест: лёгкое кровотечение (торс)")]
+    private void TestLightBleeding()
+    {
+        if (bleedEffect == null || IsDead) return;
+        if (effectAggregator == null) effectAggregator = GetComponent<CharacterEffectAggregator>();
+        if (effectAggregator != null)
+            effectAggregator.ApplyBleedingToPart(BodyPartType.Torso, GetBleedSeverity(BodyPartType.Torso), bleedEffect);
+    }
+
+    [ContextMenu("Тест: тяжёлое кровотечение (торс)")]
+    private void TestHeavyBleeding()
+    {
+        ApplyHeavyBleeding(BodyPartType.Torso);
     }
 }

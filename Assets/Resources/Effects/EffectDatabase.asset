@@ -15,6 +15,7 @@ MonoBehaviour:
   effects:
   - {fileID: 11400000, guid: b057fbd40d546b6409f15759bfd792a6, type: 2}
   - {fileID: 11400000, guid: 28b7504ad32b0cd428d82681d77e79da, type: 2}
+  - {fileID: 11400000, guid: bc2e1e8a23ced7044918afabd272d984, type: 2}
   - {fileID: 11400000, guid: 39565a48367df5f4497c943c32482e60, type: 2}
   - {fileID: 11400000, guid: 4ab294e7130c78d46816405a7407a83c, type: 2}
   - {fileID: 11400000, guid: 0e81b9a6d6c122f45a39d6e97e795e98, type: 2}

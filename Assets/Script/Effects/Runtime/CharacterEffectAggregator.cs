@@ -14,6 +14,7 @@ public class CharacterEffectAggregator : MonoBehaviour, IEffectTarget
 
     private readonly List<ItemInstance> itemTargets = new List<ItemInstance>();
     private readonly List<EffectReceiver> itemReceivers = new List<EffectReceiver>();
+    private PlayerHealth playerHealth;
 
     public EffectTargetMask TargetMask => EffectTargetMask.Character;
 
@@ -228,6 +229,27 @@ public class CharacterEffectAggregator : MonoBehaviour, IEffectTarget
         return removed;
     }
 
+    public bool HasEffectTagOnPart(BodyPartType part, EffectTag tag)
+    {
+        EnsureInitialized();
+        BodyPartHealth target = FindPart(part);
+        return target != null && target.Effects.HasTag(tag);
+    }
+
+    public bool HasAnyEffectTag(EffectTag tag)
+    {
+        EnsureInitialized();
+        if (Effects.HasTag(tag)) return true;
+
+        for (int i = 0; i < partReceivers.Count; i++)
+            if (partReceivers[i].HasTag(tag)) return true;
+
+        for (int i = 0; i < itemReceivers.Count; i++)
+            if (itemReceivers[i].HasTag(tag)) return true;
+
+        return false;
+    }
+
     public List<ActiveEffect> GetSavableEffects()
     {
         EnsureInitialized();
@@ -335,6 +357,7 @@ public class CharacterEffectAggregator : MonoBehaviour, IEffectTarget
         if (initialized && characterEffects != null) return;
 
         initialized = true;
+        if (playerHealth == null) playerHealth = GetComponent<PlayerHealth>();
         EnsureCharacterReceiver();
         CollectBodyParts();
     }
@@ -363,6 +386,21 @@ public class CharacterEffectAggregator : MonoBehaviour, IEffectTarget
 
     private void OnCharacterPeriodicTick(ActiveEffect effect, PeriodicEffect periodic)
     {
+        if (periodic == null) return;
+
+        if (periodic.scope == PeriodicScope.AllBodyParts && playerHealth != null)
+        {
+            float amount = periodic.amountPerTick * (effect != null ? effect.Stacks : 1)
+                * (effect != null ? effect.TickScale : 1f);
+
+            if (periodic.healing)
+                playerHealth.HealAllLiving(amount);
+            else
+                playerHealth.ApplyPeriodicDamageToAll(amount, periodic.damageType,
+                    effect != null ? effect.Source : null, periodic.canKill);
+            return;
+        }
+
         BodyPartHealth part = FindPart(periodicFallbackPart);
         if (part != null)
             part.ApplyPeriodicEffect(effect, periodic);

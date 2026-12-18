@@ -13,6 +13,8 @@ public class ItemState : MonoBehaviour
     public float currentDurability = 100f;
     [Tooltip("ќстаток применений расходника; -1 = ещЄ не инициализировано")]
     public int currentUses = -1;
+    [Tooltip("ќстаток ресурса медицинского предмета (пул HP); -1 = ещЄ не инициализировано")]
+    public float currentResource = -1f;
     [Tooltip("–ежим огн€: Single Ч одиночный, Auto Ч автоматический, Burst Ч очередь")]
     public FireMode fireMode = FireMode.Single;
     [Header("”злы оружи€ (прочность 0Ц100, только дл€ WeaponData)")]
@@ -67,6 +69,7 @@ public class ItemState : MonoBehaviour
             currentStack = this.currentStack,
             currentDurability = this.currentDurability,
             currentUses = this.currentUses,
+            currentResource = this.currentResource,
             uniqueId = this.uniqueId,
             containerItems = this.containerItems != null
             ? new List<ItemStateData>(this.containerItems)
@@ -87,6 +90,7 @@ public class ItemState : MonoBehaviour
         this.currentStack = stateData.currentStack;
         this.currentDurability = stateData.currentDurability;
         this.currentUses = stateData.currentUses;
+        this.currentResource = stateData.currentResource;
         this.uniqueId = stateData.uniqueId;
         this.containerItems = stateData.containerItems != null
             ? new List<ItemStateData>(stateData.containerItems)
@@ -227,6 +231,7 @@ public struct ItemStateData
     public int currentStack;
     public float currentDurability;
     public int currentUses;
+    public float currentResource;
     public string uniqueId;
     // Ќе сериализуем вложенные контейнеры: иначе Unity уходит в рекурсию
     // при сериализации (Serialization depth limit 10 exceeded)

@@ -42,10 +42,6 @@ public class UseAction : IItemAction
             if (hud != null && hud.BeginTreatment(item))
                 return;
 
-            BodyPartInspectionUI ui = Object.FindAnyObjectByType<BodyPartInspectionUI>();
-            if (ui != null && ui.BeginTreatment(item))
-                return;
-
             Debug.LogWarning("Нет UI выбора части тела для расходника.");
             return;
         }

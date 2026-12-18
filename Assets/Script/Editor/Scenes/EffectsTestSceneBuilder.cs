@@ -26,9 +26,15 @@ public static class EffectsTestSceneBuilder
 
         EffectDefinition bleeding = CreateEffect(
             "Test_Bleeding", "Кровотечение", EffectTargetMask.AllBodyParts,
-            EffectVisibility.InspectTarget, EffectTag.Bleeding | EffectTag.Debuff,
+            EffectVisibility.VisibleOnApply, EffectTag.Bleeding | EffectTag.Debuff,
             15f, EffectDefinition.StackPolicy.Stack, 3,
             null, new[] { Periodic(DamageType.Bleeding, 1f, 1f, false, true) });
+
+        EffectDefinition heavyBleeding = CreateEffect(
+            "Test_HeavyBleeding", "Тяжёлое кровотечение", EffectTargetMask.AllBodyParts,
+            EffectVisibility.VisibleOnApply, EffectTag.HeavyBleeding | EffectTag.Debuff,
+            0f, EffectDefinition.StackPolicy.Refresh, 1,
+            null, new[] { Periodic(DamageType.Bleeding, 1f, 1f, false, true, PeriodicScope.AllBodyParts) });
 
         EffectDefinition burning = CreateEffect(
             "Test_Burning", "Ожог", EffectTargetMask.AllBodyParts,
@@ -90,13 +96,27 @@ public static class EffectsTestSceneBuilder
 
         CreateConsumable(
             "Test_Bandage", "Бинт", icon, sourceModel, ConsumableTarget.BodyPart,
-            EffectTag.Bleeding, new List<EffectDefinition>(), 2f, 1, 5);
+            EffectTag.Bleeding, new List<EffectDefinition>(), 2f, 1, 5,
+            MedicalCondition.LightBleeding);
         CreateConsumable(
             "Test_Painkiller", "Обезболивающее", icon, sourceModel, ConsumableTarget.Self,
             EffectTag.Pain, new List<EffectDefinition> { painkillerBuff }, 2f, 1, 3);
         CreateConsumable(
             "Test_Medkit", "Аптечка", icon, sourceModel, ConsumableTarget.BodyPart,
-            EffectTag.Bleeding, new List<EffectDefinition> { healing }, 4f, 2, 1);
+            EffectTag.None, new List<EffectDefinition>(), 2.5f, 1, 1,
+            MedicalCondition.Damage, true, 120f);
+        CreateConsumable(
+            "Test_Tourniquet", "Жгут", icon, sourceModel, ConsumableTarget.BodyPart,
+            EffectTag.HeavyBleeding, new List<EffectDefinition>(), 3f, 2, 1,
+            MedicalCondition.HeavyBleeding);
+        CreateConsumable(
+            "Test_Splint", "Шина", icon, sourceModel, ConsumableTarget.BodyPart,
+            EffectTag.Fracture, new List<EffectDefinition>(), 4f, 1, 1,
+            MedicalCondition.Fracture);
+        CreateConsumable(
+            "Test_SurgeryKit", "Хирургический набор", icon, sourceModel, ConsumableTarget.BodyPart,
+            EffectTag.Fracture, new List<EffectDefinition>(), 8f, 2, 1,
+            MedicalCondition.BlackedOut | MedicalCondition.Fracture, false, 0f, 0.5f);
 
         CreateArmor(
             "Test_ThermalSuit", "Термокостюм", icon, sourceModel,
@@ -105,11 +125,11 @@ public static class EffectsTestSceneBuilder
 
         CreateDatabase(new List<EffectDefinition>
         {
-            fracture, bleeding, burning, poison, shock, cold,
+            fracture, bleeding, heavyBleeding, burning, poison, shock, cold,
             thermalResist, pain, painkillerBuff, healing, weaponDamage
         });
 
-        BuildScene(fracture, bleeding, burning, poison, shock, cold);
+        BuildScene(fracture, bleeding, heavyBleeding, burning, poison, shock, cold);
         AssetDatabase.SaveAssets();
         Debug.Log("Effects test scene built.");
     }
@@ -164,7 +184,8 @@ public static class EffectsTestSceneBuilder
     }
 
     private static PeriodicEffect Periodic(
-        DamageType type, float amount, float interval, bool healing, bool canKill)
+        DamageType type, float amount, float interval, bool healing, bool canKill,
+        PeriodicScope scope = PeriodicScope.Local)
     {
         PeriodicEffect effect = new PeriodicEffect();
         effect.damageType = type;
@@ -172,6 +193,7 @@ public static class EffectsTestSceneBuilder
         effect.interval = interval;
         effect.healing = healing;
         effect.canKill = canKill;
+        effect.scope = scope;
         return effect;
     }
 
@@ -185,7 +207,11 @@ public static class EffectsTestSceneBuilder
         List<EffectDefinition> effects,
         float useTime,
         int uses,
-        int maxStack)
+        int maxStack,
+        MedicalCondition medicalConditions = MedicalCondition.None,
+        bool useResourcePool = false,
+        float resourcePool = 0f,
+        float surgeryQuality = 0.5f)
     {
         string path = ItemPrefabPaths.GetDataPath(typeof(ConsumableData), name);
         ItemPrefabPaths.EnsureFolder(ItemPrefabPaths.GetDataFolder(typeof(ConsumableData)));
@@ -213,6 +239,10 @@ public static class EffectsTestSceneBuilder
         data.effects = new List<EffectDefinition>(effects);
         data.useTime = useTime;
         data.uses = uses;
+        data.medicalConditions = medicalConditions;
+        data.useResourcePool = useResourcePool;
+        data.resourcePool = resourcePool;
+        data.surgeryQuality = surgeryQuality;
 
         EditorUtility.SetDirty(data);
         AssetDatabase.SaveAssets();
@@ -277,6 +307,7 @@ public static class EffectsTestSceneBuilder
     private static void BuildScene(
         EffectDefinition fracture,
         EffectDefinition bleeding,
+        EffectDefinition heavyBleeding,
         EffectDefinition burning,
         EffectDefinition poison,
         EffectDefinition shock,
@@ -325,10 +356,18 @@ public static class EffectsTestSceneBuilder
             false, new[] { BodyPartType.LeftThigh, BodyPartType.RightThigh },
             fire, "ЛОВУШКА / КРОВОТЕЧЕНИЕ");
 
+        CreateZone(root.transform, "Trap_HeavyBleeding_Legs", new Vector3(18f, 2.6f, 24f),
+            new Vector3(3f, 1.5f, 3f), heavyBleeding, EffectZone.TargetMode.BodyPart,
+            false, new[] { BodyPartType.LeftThigh, BodyPartType.RightThigh },
+            anomalyMat, "ЛОВУШКА / ТЯЖ. КРОВОТЕЧЕНИЕ");
+
         SpawnItem(root.transform, "Test_Bandage", new Vector3(18f, 3.6f, 25f));
         SpawnItem(root.transform, "Test_Painkiller", new Vector3(20f, 3.6f, 25f));
         SpawnItem(root.transform, "Test_Medkit", new Vector3(22f, 3.6f, 25f));
         SpawnItem(root.transform, "Test_ThermalSuit", new Vector3(24f, 3.6f, 25f));
+        SpawnItem(root.transform, "Test_Tourniquet", new Vector3(18f, 3.6f, 27f));
+        SpawnItem(root.transform, "Test_Splint", new Vector3(20f, 3.6f, 27f));
+        SpawnItem(root.transform, "Test_SurgeryKit", new Vector3(22f, 3.6f, 27f));
 
         CreateLabel(root.transform, "TEST EFFECTS", new Vector3(16f, 6.5f, 22f), 8f, Color.white);
         CreateLabel(root.transform, "F8 сохранить / F9 загрузить эффекты", new Vector3(16f, 5.8f, 22f), 3.5f, Color.white);

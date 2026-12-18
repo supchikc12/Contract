@@ -17,4 +17,13 @@ public class ConsumableData : ItemData
 
     [Header("Эффекты")]
     public List<EffectDefinition> effects = new List<EffectDefinition>();
+
+    [Header("Медицина")]
+    [Tooltip("Какие состояния умеет лечить предмет; None — старые расходники по effects/cureTags")]
+    public MedicalCondition medicalConditions = MedicalCondition.None;
+    [Tooltip("Тратить ресурс пулом HP (аптечки), а не счётчиком применений")]
+    public bool useResourcePool = false;
+    [Min(0f)] public float resourcePool = 0f;
+    [Tooltip("Качество хирургического набора (0..1) для лечения отбитых зон")]
+    [Range(0f, 1f)] public float surgeryQuality = 0.5f;
 }

@@ -17,7 +17,7 @@ MonoBehaviour:
   description: "\u041A\u0440\u043E\u0432\u043E\u0442\u0435\u0447\u0435\u043D\u0438\u0435"
   icon: {fileID: 0}
   allowedTargets: 65535
-  visibility: 0
+  visibility: 1
   tags: 6
   duration: 15
   stackPolicy: 1
@@ -29,3 +29,4 @@ MonoBehaviour:
     interval: 1
     healing: 0
     canKill: 1
+    scope: 0
