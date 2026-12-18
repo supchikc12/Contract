@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3d76c7f8185bf294a81981bf6524563e, type: 3}
+  m_Name: Test_Splint
+  m_EditorClassIdentifier: Assembly-CSharp::ConsumableData
+  id: test_splint
+  itemName: "\u0428\u0438\u043D\u0430"
+  prefabName: Test_Splint
+  description: 
+  icon: {fileID: 21300000, guid: ffe0a44750318f54798f9264522fb9bb, type: 3}
+  category: 128
+  size: {x: 1, y: 1}
+  weight: 0.1
+  maxStackSize: 1
+  maxDurability: 100
+  sourceModel3D: {fileID: 1217122362096056209, guid: 723055078ed0c47418df062a010937cd, type: 3}
+  modelPrefab3D: {fileID: 5432564088533584754, guid: e324c7a0ed506164fb25d08ae7ad75be, type: 3}
+  modelPrefab2D: {fileID: 2235416887477800867, guid: a1eaa071a5e7b9441aee57cf6cbb268e, type: 3}
+  consumableType: 2
+  useTime: 4
+  uses: 1
+  target: 1
+  cureTags: 64
+  effects: []
+  medicalConditions: 8
+  useResourcePool: 0
+  resourcePool: 0
+  surgeryQuality: 0.5

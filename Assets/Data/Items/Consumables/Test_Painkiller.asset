@@ -32,3 +32,7 @@ MonoBehaviour:
   cureTags: 128
   effects:
   - {fileID: 11400000, guid: fa3d4d01b3afda648b2081a799ac1126, type: 2}
+  medicalConditions: 0
+  useResourcePool: 0
+  resourcePool: 0
+  surgeryQuality: 0.5

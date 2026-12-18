@@ -68,10 +68,17 @@ public class ItemView : MonoBehaviour
     // —чЄтчик магазина: всегда виден, формат "патроны/Ємкость"
     public void UpdateMagazineDisplay(int rounds, int capacity)
     {
+        UpdateCounterDisplay(rounds + "/" + capacity, true);
+    }
+
+    // ”ниверсальный счЄтчик (например, ресурс аптечки)
+    public void UpdateCounterDisplay(string text, bool visible)
+    {
         if (stackText == null) return;
 
-        stackText.gameObject.SetActive(true);
-        stackText.text = rounds + "/" + capacity;
+        stackText.gameObject.SetActive(visible);
+        if (visible)
+            stackText.text = text;
     }
 
     // ќчистка иконки

@@ -22,23 +22,23 @@ Assets/
       Body/            PlayerProceduralBody, PlayerAnimationDriver
       Interaction/     PlayerPickupController (подбор по E), PlayerInventoryToggle (I, курсор)
       Weapons/         PlayerWeaponController (оружие в руках, клавиша 1)
-      Health/          PlayerHealth, BodyPartHealth, BodyPartType, BodyPartInspectionUI
+      Health/          PlayerHealth, BodyPartHealth, BodyPartType, MedicalSkill
     Weapons/           Projectile, WeaponShootingController, WeaponReloadController,
                         WeaponAudio, WeaponAnimation (заглушки: процедурный звук и движения)
     Effects/
       Core/            StatType, StatModifier, EffectDefinition, EffectTargetMask,
                        EffectTargets, EffectVisibility, EffectTag, IEffectTarget,
-                       DamageType, DamageInfo, PeriodicEffect
+                       DamageType, DamageInfo, PeriodicEffect, PeriodicScope
       Runtime/         EffectReceiver, ActiveEffect, CharacterEffectAggregator,
                        WeaponEffectAggregator, EffectZone, EffectDatabase, EffectSaveController
     Inventory/
       Core/            InventoryCell, InventoryGrid, InventoryManager, InventoryStorage,
                        ItemPlacementValidator, InitializeGrid
       Items/           ItemState, ItemInstance, ItemView, ItemGridPlacement,
-                       ConsumableUseService, ConsumableUseController, MagazineService
+                       ConsumableUseService, ConsumableUseController, MedicalTreatmentService, MagazineService
       Items/ItemData/  ItemData, EquippableData, WeaponData, ArmorData, ClothingData,
                        ContainerData, BackpackData, RigData, ConsumableData, ConsumableTarget,
-                       AmmoData, MagazineData, WeaponModData, ContainerGridData, ContainerGridValidator,
+                       MedicalCondition, AmmoData, MagazineData, WeaponModData, ContainerGridData, ContainerGridValidator,
                        Item enums (ItemCategory, FireMode и др.)
       Equipment/       EquipmentSlot, EquipmentSlotData, EquipmentSlotsManager
       UI/              ContainerSizeHandler, ScrollRectNoDrag, UIDragHandler,
@@ -87,7 +87,7 @@ Assets/
 
 - `Player` — CharacterController, PlayerMotor, PlayerCamera, PlayerInventoryToggle,
   PlayerPickupController, PlayerStamina, PlayerStaminaBar, PlayerProceduralBody,
-  PlayerHealth, BodyPartInspectionUI; внутри `Canvas/Inventory` (UI инвентаря), `GG` и
+  PlayerHealth, MedicalSkill; внутри `Canvas/Inventory` (UI инвентаря), `GG` и
   `VisualBody` (модель игрока, редактируется в сцене)
 - `Player/VisualBody` — невидимый примитивный риг (`Pelvis`, `UpperBody`, `Hip_L/R` и конечности);
   `PlayerProceduralBody` анимирует его части; на каждой части висят `BodyPartHealth` и trigger-коллайдер
@@ -119,6 +119,11 @@ Assets/
   `Tools/Contract/Build Weapon Test Targets`
 - `TEST_Content` — тестовые мировые предметы `KVAZIR_3D`, `AK-47_3D`, `AK-47_3D (1)`,
   `AK_Mag_3D`, `AK_Mag_3D (2)`, `Ammo_762x39_3D`: `Rigidbody` + `ItemState`
+- `TEST_Effects` — тестовая площадка эффектов и лечения: зоны `Zone_Fire_*`, `Zone_Poison`,
+  `Zone_Cold`, `Zone_Electric`, `Anomaly_Fracture_Legs`, `Trap_Bleeding_Legs`,
+  `Trap_HeavyBleeding_Legs`; предметы `Test_Bandage_3D`, `Test_Painkiller_3D`,
+  `Test_Medkit_3D`, `Test_ThermalSuit_3D`, `Test_Tourniquet_3D`, `Test_Splint_3D`,
+  `Test_SurgeryKit_3D`
 
 ## Слои (Layer)
 
@@ -179,12 +184,13 @@ Assets/
   У цели свой `EffectReceiver`; `CharacterEffectAggregator` складывает эффекты
   персонажа, частей тела и надетых предметов (два перелома ног дают `-40%` скорости).
 - Скрытые эффекты (`InspectTarget`) работают сразу, но не видны, пока цель не осмотрена.
-  Сейчас debug-осмотр — `F1`: он раскрывает все эффекты; позже осмотр будет через 3D-модель.
+  Осмотр встроен в панель «СОСТОЯНИЕ (H)»: клик по зоне человечка вызывает `InspectPart`
+  и раскрывает эффекты этой зоны; позже осмотр будет через 3D-модель.
 - У расходников и экипировки есть списки эффектов; у предметов/оружия есть receiver.
 - Расходники: `ConsumableTarget.Self/BodyPart`, `cureTags`, `UseAction`,
   `ConsumableUseService` и `ConsumableUseController` (`useTime`, прогресс). Лечение
-  выбирается в `EffectsHUD`; `BodyPartInspectionUI` остаётся debug-осмотром.
-- `EffectsHUD` на `Inventory` показывает только обнаруженные эффекты, лечение и прогресс; по умолчанию свёрнут в кнопку «СОСТОЯНИЕ (H)».
+  выбирается в `EffectsHUD` (H): там же человечек, детали выбранной зоны и «Применить».
+- `EffectsHUD` на `Inventory` показывает части тела с HP, известные эффекты, лечение и прогресс; по умолчанию свёрнут в кнопку «СОСТОЯНИЕ (H)». Отдельного осмотра на F1 больше нет.
 - `EffectZone` накладывает эффекты из триггеров; для зон нужен `Rigidbody.isKinematic`,
   иначе CharacterController не вызывает trigger-события.
 - Сохранение активных эффектов: `EffectSaveController`, клавиши `F8`/`F9`, JSON в
@@ -274,24 +280,70 @@ Assets/
 - 16 зон: голова, шея, торс, таз; по 2 ноги (бедро, голень, стопа) и по 2 руки
   (плечо, предплечье, кисть).
 - `PlayerHealth` на `Player` хранит `currentHealth` / `maxHealth` каждой зоны,
-  умеет `ApplyDamage`, `Heal`, `SetHealth`, `ResetAll`; события `HealthChanged`, `PartDied`,
-  `Death`; свойство `IsDead`.
+  `maxHealthPenalty` (штраф максимума после операции), умеет `ApplyDamage`, `Heal`,
+  `SetHealth`, `ResetAll`, `ApplySurgery`; события `HealthChanged`, `PartDied`, `Death`;
+  свойство `IsDead`. `GetMaxHealth` учитывает `maxHealthPenalty`, `GetBaseMaxHealth` — исходный максимум.
 - Профили зон (`BodyPartProfile`, список `profiles`, настраивается в инспекторе): множитель
   урона (голова ×3, шея ×2.5, торс ×1, конечности ×0.6, кисти/стопы ×0.5), флаг vital
   (голова/шея/торс) и обильность кровотечения. Обнуление vital-зоны = смерть.
-- Заглушки конечностей (ключевые сегменты — `*UpperArm`/`*Thigh`): одна рука — тяжелее
-  целиться (множитель чувствительности мыши в `PlayerCamera`), обе руки — нельзя держать
-  оружие и подбирать; одна нога — хромота (без спринта, медленнее), обе — только ползком.
-  Интеграция: `PlayerMotor` (скорость/спринт/прыжок), `PlayerCamera` (взгляд),
-  `PlayerWeaponController`/`PlayerPickupController` (руки).
+- Каскад отбития конечностей: если сегмент получил 0 HP, все сегменты ниже по конечности
+  тоже уходят в 0 HP (`LeftThigh → LeftShin → LeftFoot`, `LeftUpperArm → LeftForearm → LeftHand`
+  и справа). Конечность считается отбитой, если 0 HP у любого её сегмента (`BrokenArmCount`/
+  `BrokenLegCount`). Пока вышележащий сегмент отбит, лечение/хирургия нижележащих запрещены
+  (`IsBlockedByProximalBlackout`). Обычный `Heal` не поднимает зону с 0 HP.
+- Последствия отбитых конечностей: одна рука — тяжелее целиться (множитель чувствительности
+  мыши в `PlayerCamera`), обе руки — нельзя держать оружие и подбирать; одна нога — хромота
+  (без спринта, медленнее), обе — только ползком. Интеграция: `PlayerMotor`
+  (скорость/спринт/прыжок), `PlayerCamera` (взгляд), `PlayerWeaponController`/`PlayerPickupController` (руки).
 - Кровотечение от пули: шанс одинаков для всех зон (`AmmoData.bleedChance`), обильность
-  разная (`bleedSeverity` зоны → `ActiveEffect.TickScale`). Эффект кровотечения —
-  `EffectDefinition` id `test_bleeding`, подтягивается из `EffectDatabase` автоматически.
+  разная (`bleedSeverity` зоны → `ActiveEffect.TickScale`). `test_bleeding` — лёгкое
+  (локально по своей зоне), `test_heavybleeding` — тяжёлое (бьёт по всем живым зонам через
+  `PeriodicScope.AllBodyParts`, висит до лечения). Оба подтягиваются из `EffectDatabase`
+  и видимы сразу (`VisibleOnApply`), поэтому показываются в `EffectsHUD` без осмотра.
 - `BodyPartHealth` висит на части тела и связывает её коллайдер с зоной в `PlayerHealth`.
   Коллайдеры частей — **trigger**, чтобы не мешать физике; осмотр и будущий урон
   должны использовать `QueryTriggerInteraction.Collide`.
-- `BodyPartInspectionUI` — временная заглушка осмотра: **F1** открывает список зон,
-  прицел показывает часть тела под прицелом. Полноценный UI медосмотра появится позже.
+- Осмотр тела — в панели «СОСТОЯНИЕ (H)» (`EffectsHUD`, временный `OnGUI`): слева
+  схематичный человечек из 16 кликабельных зон. Клик по зоне выбирает её и вызывает
+  `InspectPart`; зоны окрашены по HP (зелёный → жёлтый → красный, 0 HP — чёрный),
+  выбранная обведена белым. Справа HP-бар, повреждения/эффекты выбранной зоны и кнопка
+  лечения, если выбран медицинский предмет; общий список видимых эффектов — ниже.
+  Отдельного осмотра на F1 нет; полноценный UI медосмотра в uGUI/3D появится позже.
+
+## Лечение
+
+- Медицинские свойства расходника — в `ConsumableData`: `medicalConditions` (флаги
+  `MedicalCondition`: `Damage`, `LightBleeding`, `HeavyBleeding`, `Fracture`, `BlackedOut`,
+  `Pain`), `useResourcePool`, `resourcePool`, `surgeryQuality`; плюс существующие `cureTags`,
+  `effects`, `useTime`, `uses`.
+- Аптечки используют пул HP: `ItemState.currentResource` (старт `-1` = не инициализировано,
+  инициализируется из `resourcePool` при использовании). Лечение тратит ресурс на
+  восстановленное HP; при нуле ресурса тратится стак/предмет. `ItemView` показывает
+  счётчик `текущий/максимум` для предметов с пулом.
+- Проверка и применение — `MedicalTreatmentService` (вызывается из `ConsumableUseService`):
+  нельзя лечить здоровую/отбитую зону, нельзя хирургию при кровотечении на зоне, нельзя
+  лечить/оперировать ниже отбитого сегмента; при отказе предмет не тратится, причина
+  показывается в HUD. `ConsumableUseService.CanUseOnTarget(item, part, out reason)`.
+- Хирургия (`BlackedOut`): возвращает 1 HP при худшем наборе/навыке и до 60% базового
+  максимума при лучшем. Формула: `quality = (surgeryQuality + MedicalSkill.Normalized) / 2`;
+  `penalty = Lerp(0.6, 0, quality)` (пишется в `BodyPartState.maxHealthPenalty` как максимум
+  из существующего и нового); `restore = Lerp(1, baseMax * 0.6, quality)`. Навык —
+  `MedicalSkill` на `Player` (уровень 0..10, `MaxLevel`). `ResetAll` сбрасывает штрафы.
+- Расходники: `Test_Bandage` — лёгкое кровотечение; `Test_Tourniquet` — тяжёлое;
+  `Test_Splint` — перелом (`EffectTag.Fracture`); `Test_SurgeryKit` — отбитые зоны (0 HP)
+  и переломы (`surgeryQuality = 0.5`, `medicalConditions = BlackedOut | Fracture`);
+  `Test_Medkit` — аптечка с пулом 120 HP; `Test_Painkiller` — прежний принцип (снимает
+  `Pain` + бафф). `ConsumableUseController` даёт `LastFailureReason`.
+- `EffectsHUD` (H) всегда показывает человечка с окраской зон по HP и статусами, детали
+  выбранной зоны, общий список известных эффектов и прогресс использования. В режиме лечения
+  в деталях выбранной зоны появляется кнопка «Применить»; после запуска лечения режим
+  остаётся открыт, пока предмет существует, чтобы можно было продолжить лечить другие зоны;
+  если предмет израсходован/уничтожен — режим закрывается автоматически.
+- Тестовая площадка `TEST_Effects` пересобирается меню
+  `Tools/Contract/Build Effects Test Scene` (`EffectsTestSceneBuilder`): зоны, предметы и
+  `EffectDatabase` создаются заново; добавлена зона `Trap_HeavyBleeding_Legs` и предметы
+  жгута/шины/хирургического набора. UI лечения пока debug (`EffectsHUD` — H): показывает HP,
+  эффективный максимум, причину отказа, человечка с окраской зон по HP и осмотр выбранной части.
 
 ## Верстак и ремонт
 

@@ -33,4 +33,5 @@ MonoBehaviour:
   armorSlot: 1
   armorClass: 2
   damageReduction: 0.3
+  bluntDamageFactor: 0.25
   coveredParts: 12

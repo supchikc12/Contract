@@ -29,3 +29,4 @@ MonoBehaviour:
     interval: 1
     healing: 1
     canKill: 0
+    scope: 0

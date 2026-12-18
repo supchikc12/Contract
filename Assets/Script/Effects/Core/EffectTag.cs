@@ -15,5 +15,6 @@ public enum EffectTag
     Pain = 1 << 7,
     Thermal = 1 << 8,
     Electrical = 1 << 9,
-    Chemical = 1 << 10
+    Chemical = 1 << 10,
+    HeavyBleeding = 1 << 11
 }

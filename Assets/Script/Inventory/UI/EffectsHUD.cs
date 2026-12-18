@@ -13,6 +13,8 @@ public class EffectsHUD : MonoBehaviour
     private string treatmentStatus;
     private Vector2 scroll;
     private bool expanded;
+    private BodyPartType? selectedPart;
+    private GUIStyle partLabelStyle;
 
     public bool BeginTreatment(ItemInstance item)
     {
@@ -43,6 +45,9 @@ public class EffectsHUD : MonoBehaviour
 
         if (useController != null && useController.IsUsing)
             expanded = true;
+
+        if (treatmentData != null && treatmentItem == null)
+            ClearTreatment();
     }
 
     private void OnGUI()
@@ -59,8 +64,8 @@ public class EffectsHUD : MonoBehaviour
             return;
         }
 
-        float width = 360f;
-        float height = Mathf.Min(Screen.height - 80f, 760f);
+        float width = Mathf.Min(760f, Screen.width - 40f);
+        float height = Mathf.Min(Screen.height - 80f, 780f);
         Rect panel = new Rect(20f, 60f, width, height);
 
         GUI.color = new Color(0.04f, 0.04f, 0.04f, 0.82f);
@@ -93,61 +98,56 @@ public class EffectsHUD : MonoBehaviour
 
         if (treatmentItem != null)
         {
-            DrawTreatment();
+            GUILayout.BeginHorizontal();
+            GUILayout.Label("Лечение: " + treatmentData.itemName);
+            if (GUILayout.Button("Отмена", GUILayout.Width(100f)))
+                ClearTreatment();
+            GUILayout.EndHorizontal();
         }
-        else
-        {
-            DrawEffects();
-        }
-
-        GUILayout.EndArea();
-    }
-
-    private void DrawTreatment()
-    {
-        GUILayout.Space(6f);
-        GUILayout.Label("Лечение: " + treatmentData.itemName);
-        GUILayout.Label("Выбери часть тела.");
 
         if (!string.IsNullOrEmpty(treatmentStatus))
             GUILayout.Label(treatmentStatus);
 
-        if (GUILayout.Button("Отмена"))
-        {
-            ClearTreatment();
-            return;
-        }
+        GUILayout.Space(4f);
 
-        scroll = GUILayout.BeginScrollView(scroll, false, true);
-        for (int i = 0; i < playerHealth.BodyParts.Count; i++)
-        {
-            PlayerHealth.BodyPartState state = playerHealth.BodyParts[i];
-            GUILayout.BeginHorizontal();
-            GUILayout.Label(GetPartName(state.part), GUILayout.Width(135f));
+        GUILayout.BeginHorizontal();
 
-            string effects = GetPartEffectText(state.part);
-            GUILayout.Label(effects, GUILayout.Width(100f));
+        GUILayout.BeginVertical(GUILayout.Width(300f));
+        Rect figureRect = GUILayoutUtility.GetRect(300f, 430f);
+        GUI.BeginGroup(figureRect);
+        DrawHumanoidFigure();
+        GUI.EndGroup();
+        GUILayout.Label("Всего HP: " + playerHealth.TotalHealth.ToString("0")
+            + " / " + playerHealth.TotalMaxHealth.ToString("0"), GUILayout.Width(300f));
+        GUILayout.Label("Цвет: зелёный -> жёлтый -> красный -> чёрный (отбита)", GUILayout.Width(300f));
+        GUILayout.EndVertical();
 
-            if (GUILayout.Button("Применить", GUILayout.Width(90f)))
-                ApplyTreatment(state.part);
+        GUILayout.Space(8f);
 
-            GUILayout.EndHorizontal();
-        }
+        GUILayout.BeginVertical(GUILayout.ExpandWidth(true));
+        scroll = GUILayout.BeginScrollView(scroll, false, true, GUILayout.ExpandHeight(true));
+        DrawSelectedPartDetails();
+        GUILayout.Space(8f);
+        DrawEffects();
         GUILayout.EndScrollView();
+        GUILayout.EndVertical();
+
+        GUILayout.EndHorizontal();
+
+        GUILayout.EndArea();
     }
 
     private void DrawEffects()
     {
         List<ActiveEffect> effects = effectAggregator.GetVisibleEffects();
+        GUILayout.Label("Эффекты");
 
         if (effects.Count == 0)
         {
             GUILayout.Label("Нет известных эффектов.");
-            GUILayout.Label("Осмотри тело или предмет.");
             return;
         }
 
-        scroll = GUILayout.BeginScrollView(scroll, false, true);
         for (int i = 0; i < effects.Count; i++)
         {
             ActiveEffect effect = effects[i];
@@ -161,7 +161,168 @@ public class EffectsHUD : MonoBehaviour
                 + (effect.Stacks > 1 ? " x" + effect.Stacks : "")
                 + "  (" + time + ")");
         }
-        GUILayout.EndScrollView();
+    }
+
+    private void DrawHumanoidFigure()
+    {
+        DrawFigurePart(new Rect(120f, 0f, 60f, 54f), BodyPartType.Head, "Голова");
+        DrawFigurePart(new Rect(134f, 54f, 32f, 18f), BodyPartType.Neck, "Шея");
+        DrawFigurePart(new Rect(104f, 72f, 92f, 104f), BodyPartType.Torso, "Торс");
+        DrawFigurePart(new Rect(106f, 176f, 88f, 40f), BodyPartType.Pelvis, "Таз");
+
+        DrawFigurePart(new Rect(70f, 74f, 32f, 66f), BodyPartType.LeftUpperArm, "Плечо");
+        DrawFigurePart(new Rect(64f, 140f, 28f, 62f), BodyPartType.LeftForearm, "Предпл.");
+        DrawFigurePart(new Rect(64f, 202f, 28f, 30f), BodyPartType.LeftHand, "Кисть");
+        DrawFigurePart(new Rect(198f, 74f, 32f, 66f), BodyPartType.RightUpperArm, "Плечо");
+        DrawFigurePart(new Rect(208f, 140f, 28f, 62f), BodyPartType.RightForearm, "Предпл.");
+        DrawFigurePart(new Rect(208f, 202f, 28f, 30f), BodyPartType.RightHand, "Кисть");
+
+        DrawFigurePart(new Rect(110f, 220f, 38f, 78f), BodyPartType.LeftThigh, "Бедро");
+        DrawFigurePart(new Rect(112f, 302f, 34f, 74f), BodyPartType.LeftShin, "Голень");
+        DrawFigurePart(new Rect(106f, 380f, 42f, 28f), BodyPartType.LeftFoot, "Стопа");
+        DrawFigurePart(new Rect(152f, 220f, 38f, 78f), BodyPartType.RightThigh, "Бедро");
+        DrawFigurePart(new Rect(154f, 302f, 34f, 74f), BodyPartType.RightShin, "Голень");
+        DrawFigurePart(new Rect(152f, 380f, 42f, 28f), BodyPartType.RightFoot, "Стопа");
+    }
+
+    private void DrawFigurePart(Rect rect, BodyPartType part, string label)
+    {
+        if (playerHealth == null) return;
+
+        float current = playerHealth.GetHealth(part);
+        float max = playerHealth.GetMaxHealth(part);
+
+        GUI.color = GetHealthColor(current, max);
+        GUI.DrawTexture(rect, Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        if (selectedPart.HasValue && selectedPart.Value == part)
+            DrawRectBorder(rect, Color.white, 2f);
+
+        if (GUI.Button(rect, GUIContent.none, GUIStyle.none))
+            SelectPart(part);
+
+        GUI.Label(rect, label, PartLabelStyle());
+    }
+
+    private static void DrawRectBorder(Rect rect, Color color, float thickness)
+    {
+        Color previous = GUI.color;
+        GUI.color = color;
+        GUI.DrawTexture(new Rect(rect.x, rect.y, rect.width, thickness), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.x, rect.yMax - thickness, rect.width, thickness), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.x, rect.y, thickness, rect.height), Texture2D.whiteTexture);
+        GUI.DrawTexture(new Rect(rect.xMax - thickness, rect.y, thickness, rect.height), Texture2D.whiteTexture);
+        GUI.color = previous;
+    }
+
+    private static Color GetHealthColor(float current, float max)
+    {
+        if (current <= 0f)
+            return new Color(0.09f, 0.09f, 0.11f, 0.96f);
+
+        float percent = max > 0f ? Mathf.Clamp01(current / max) : 0f;
+        Color low = new Color(0.72f, 0.16f, 0.13f, 0.92f);
+        Color mid = new Color(0.85f, 0.66f, 0.15f, 0.92f);
+        Color high = new Color(0.2f, 0.62f, 0.27f, 0.92f);
+
+        return percent < 0.5f
+            ? Color.Lerp(low, mid, percent * 2f)
+            : Color.Lerp(mid, high, (percent - 0.5f) * 2f);
+    }
+
+    private GUIStyle PartLabelStyle()
+    {
+        if (partLabelStyle == null)
+        {
+            partLabelStyle = new GUIStyle(GUI.skin.label);
+            partLabelStyle.alignment = TextAnchor.MiddleCenter;
+            partLabelStyle.fontSize = 10;
+            partLabelStyle.fontStyle = FontStyle.Bold;
+            partLabelStyle.wordWrap = true;
+            partLabelStyle.clipping = TextClipping.Clip;
+            partLabelStyle.normal.textColor = Color.white;
+        }
+
+        return partLabelStyle;
+    }
+
+    private void SelectPart(BodyPartType part)
+    {
+        selectedPart = part;
+        if (effectAggregator != null)
+            effectAggregator.InspectPart(part);
+    }
+
+    private void DrawSelectedPartDetails()
+    {
+        if (!selectedPart.HasValue)
+        {
+            GUILayout.Label("Кликни по части тела на человечке, чтобы осмотреть повреждения.");
+            return;
+        }
+
+        BodyPartType part = selectedPart.Value;
+        int index = playerHealth.IndexOf(part);
+        if (index < 0) return;
+
+        PlayerHealth.BodyPartState state = playerHealth.BodyParts[index];
+        float maxHealth = playerHealth.GetMaxHealth(part);
+        float percent = maxHealth > 0f ? Mathf.Clamp01(state.currentHealth / maxHealth) : 0f;
+
+        GUILayout.Label("Часть тела: " + GetPartName(part), TitleStyle());
+        GUILayout.Label("HP: " + state.currentHealth.ToString("0") + " / " + maxHealth.ToString("0")
+            + "  (" + Mathf.RoundToInt(percent * 100f) + "%)");
+
+        Rect bar = GUILayoutUtility.GetRect(1f, 10f, GUILayout.ExpandWidth(true));
+        GUI.color = new Color(0.12f, 0.12f, 0.12f, 0.9f);
+        GUI.DrawTexture(bar, Texture2D.whiteTexture);
+        if (percent > 0f)
+        {
+            GUI.color = GetHealthColor(state.currentHealth, maxHealth);
+            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * percent, bar.height), Texture2D.whiteTexture);
+        }
+        GUI.color = Color.white;
+
+        if (state.currentHealth <= 0f)
+        {
+            GUILayout.Label("Зона отбита (0 HP) — нужен хирургический набор.");
+            if (playerHealth.IsBlockedByProximalBlackout(part))
+                GUILayout.Label("Сначала восстановите вышележащую зону.");
+        }
+
+        GUILayout.Space(6f);
+        GUILayout.Label("Повреждения и эффекты:");
+        if (effectAggregator != null)
+        {
+            List<ActiveEffect> effects = effectAggregator.GetVisibleEffects(part);
+            if (effects.Count == 0)
+            {
+                GUILayout.Label("Эффектов нет.");
+            }
+            else
+            {
+                for (int i = 0; i < effects.Count; i++)
+                {
+                    ActiveEffect effect = effects[i];
+                    if (effect == null || effect.Definition == null) continue;
+
+                    string time = effect.Permanent
+                        ? "постоянно"
+                        : effect.RemainingTime.ToString("0") + " с";
+                    GUILayout.Label("- " + effect.Definition.effectName
+                        + (effect.Stacks > 1 ? " x" + effect.Stacks : "")
+                        + " (" + time + ")");
+                }
+            }
+        }
+
+        if (treatmentItem != null)
+        {
+            GUILayout.Space(6f);
+            if (GUILayout.Button("Применить: " + treatmentData.itemName, GUILayout.Width(240f)))
+                ApplyTreatment(part);
+        }
     }
 
     private void ApplyTreatment(BodyPartType part)
@@ -176,29 +337,13 @@ public class EffectsHUD : MonoBehaviour
 
         if (started)
         {
-            ClearTreatment();
+            treatmentStatus = null;
         }
         else
         {
-            treatmentStatus = "Нечего лечить или применить.";
+            string reason = useController != null ? useController.LastFailureReason : null;
+            treatmentStatus = string.IsNullOrEmpty(reason) ? "Нечего лечить или применить." : reason;
         }
-    }
-
-    private string GetPartEffectText(BodyPartType part)
-    {
-        List<ActiveEffect> effects = effectAggregator.GetVisibleEffects(part);
-        if (effects.Count == 0) return "-";
-
-        string text = "";
-        for (int i = 0; i < effects.Count; i++)
-        {
-            ActiveEffect effect = effects[i];
-            if (effect == null || effect.Definition == null) continue;
-            if (text.Length > 0) text += ", ";
-            text += effect.Definition.effectName;
-        }
-
-        return text;
     }
 
     private void ClearTreatment()

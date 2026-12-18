@@ -10,28 +10,55 @@ public class ConsumableUseController : MonoBehaviour
     public bool IsUsing { get; private set; }
     public float Progress => progress;
     public string CurrentItemName { get; private set; }
+    public string LastFailureReason { get; private set; }
 
     public bool BeginUse(ItemInstance item, BodyPartType? targetPart)
     {
-        if (IsUsing) return false;
-        if (!ConsumableUseService.CanUse(item)) return false;
+        LastFailureReason = null;
+
+        if (IsUsing)
+        {
+            LastFailureReason = "Уже используется другой предмет.";
+            return false;
+        }
+
+        if (!ConsumableUseService.CanUseOnTarget(item, targetPart, out string reason))
+        {
+            LastFailureReason = reason;
+            return false;
+        }
 
         ItemState state = item.GetItemState();
         ConsumableData data = state != null ? state.data as ConsumableData : null;
         if (data == null) return false;
 
         if (data.target == ConsumableTarget.BodyPart && !targetPart.HasValue)
+        {
+            LastFailureReason = "Нужно выбрать часть тела.";
             return false;
+        }
 
         float duration = Mathf.Max(0f, data.useTime);
         if (duration <= 0f)
-            return ConsumableUseService.TryUse(item, targetPart);
+        {
+            if (ConsumableUseService.TryUse(item, targetPart))
+                return true;
+
+            LastFailureReason = "Не удалось применить предмет.";
+            return false;
+        }
 
         routine = StartCoroutine(UseRoutine(item, targetPart, duration, data.itemName));
         return true;
     }
 
     public void CancelUse()
+    {
+        StopUseRoutine();
+        LastFailureReason = null;
+    }
+
+    private void StopUseRoutine()
     {
         if (routine != null)
             StopCoroutine(routine);
@@ -53,7 +80,8 @@ public class ConsumableUseController : MonoBehaviour
         {
             if (item == null || !ConsumableUseService.CanUse(item))
             {
-                CancelUse();
+                LastFailureReason = "Использование прервано: предмет больше недоступен.";
+                StopUseRoutine();
                 yield break;
             }
 
@@ -65,8 +93,18 @@ public class ConsumableUseController : MonoBehaviour
         IsUsing = false;
         progress = 0f;
 
-        if (item != null && ConsumableUseService.CanUse(item))
-            ConsumableUseService.TryUse(item, targetPart);
+        if (item != null)
+        {
+            if (!ConsumableUseService.CanUseOnTarget(item, targetPart, out string reason))
+            {
+                if (!string.IsNullOrEmpty(reason))
+                    LastFailureReason = reason;
+            }
+            else if (!ConsumableUseService.TryUse(item, targetPart))
+            {
+                LastFailureReason = "Не удалось применить предмет.";
+            }
+        }
 
         CurrentItemName = null;
         routine = null;

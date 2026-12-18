@@ -26,9 +26,12 @@ MonoBehaviour:
   modelPrefab3D: {fileID: 118164042595013565, guid: f20bc2734b198724b93fd6c71b39f531, type: 3}
   modelPrefab2D: {fileID: 8144994416516015570, guid: 00a4167df6033b54da8e7da93604df6f, type: 3}
   consumableType: 2
-  useTime: 4
-  uses: 2
+  useTime: 2.5
+  uses: 1
   target: 1
-  cureTags: 4
-  effects:
-  - {fileID: 11400000, guid: eebd4eb63536b064489ce4141b9daf35, type: 2}
+  cureTags: 0
+  effects: []
+  medicalConditions: 1
+  useResourcePool: 1
+  resourcePool: 120
+  surgeryQuality: 0.5
